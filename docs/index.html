@@ -4,6 +4,23 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#145c54" />
+    <meta
+      name="description"
+      content="Identity-first Cloudflare Worker artwork, transparent title logo, and episode thumbnail configurator by Biraj Sarkar."
+    />
+    <meta property="og:title" content="UnifiedPoster — Identity-First Artwork Engine" />
+    <meta
+      property="og:description"
+      content="Cloudflare-native movie, television, and anime poster, transparent logo, and episode thumbnail engine."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="./og-image.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="./og-image.png" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="./logo.png" sizes="512x512" type="image/png" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" sizes="180x180" />
+    <link rel="manifest" href="./site.webmanifest" />
     <title>UnifiedPoster — Configuration &amp; Preview</title>
     <link rel="stylesheet" href="./styles/app.css" />
   </head>
@@ -14,10 +31,15 @@
       <div class="topbar-inner">
         <div class="brand">
           <div class="brand-title-row">
-            <h1>UnifiedPoster</h1>
-            <span class="version-chip">v0.1.0</span>
+            <img class="brand-mark" src="./logo.svg" alt="" width="34" height="34" />
+            <div class="brand-text">
+              <div class="brand-heading-line">
+                <h1>UnifiedPoster</h1>
+                <span class="version-chip">v0.1.0</span>
+              </div>
+              <p>Cloudflare-native movie, television, and anime artwork service</p>
+            </div>
           </div>
-          <p>Cloudflare-native movie, television, and anime artwork service</p>
         </div>
 
         <nav class="topbar-actions" aria-label="Quick navigation and external links">
@@ -275,10 +297,17 @@
 
       <footer class="site-footer">
         <div class="footer-inner">
-          <span>UnifiedPoster · GNU AGPL-3.0-or-later</span>
+          <span
+            >UnifiedPoster · Built by
+            <a href="https://iambiraj.vercel.app" target="_blank" rel="noopener noreferrer">Biraj Sarkar</a> · GNU
+            AGPL-3.0-or-later</span
+          >
           <div class="footer-links">
-            <a href="https://impeccable.style/" target="_blank" rel="noopener noreferrer">Design Reference</a>
-            <a href="https://developers.cloudflare.com/workers/platform/limits/" target="_blank" rel="noopener noreferrer">Cloudflare Free Limits</a>
+            <a href="https://github.com/Biraj2004/UNI-Metadata-Sync" target="_blank" rel="noopener noreferrer"
+              >UnifiedMeta</a
+            >
+            <a href="https://github.com/UmbraProjects/PostersPlus" target="_blank" rel="noopener noreferrer">Posters+</a>
+            <a href="https://github.com/Eful97/Pictorium" target="_blank" rel="noopener noreferrer">Pictorium</a>
             <a href="https://github.com/NuvioMedia/NuvioMobile" target="_blank" rel="noopener noreferrer">Nuvio Client</a>
           </div>
         </div>

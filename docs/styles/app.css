@@ -107,6 +107,12 @@ body {
   padding: 0.75rem 1.25rem;
 }
 
+@media (max-width: 960px) {
+  .topbar {
+    position: static;
+  }
+}
+
 .topbar-inner {
   max-width: 1220px;
   margin: 0 auto;
@@ -127,7 +133,29 @@ body {
 .brand-title-row {
   display: flex;
   align-items: center;
+  gap: 0.75rem;
+}
+
+.brand-mark {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  display: block;
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.brand-heading-line {
+  display: flex;
+  align-items: center;
   gap: 0.5rem;
+  flex-wrap: wrap;
 }
 
 .brand h1 {
@@ -601,7 +629,8 @@ details summary {
   gap: 1rem;
 }
 
-.footer-links a {
+.footer-links a,
+.footer-inner span a {
   color: var(--ink-muted);
   text-decoration: underline;
   min-height: 44px;

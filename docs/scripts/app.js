@@ -229,6 +229,14 @@ async function generateTemplates() {
   }
 }
 
+function syncScrollOffset() {
+  const header = $("top");
+  if (!header) return;
+  const sticky = window.getComputedStyle(header).position === "sticky";
+  const offsetPx = sticky ? Math.ceil(header.getBoundingClientRect().height + 16) : 16;
+  document.documentElement.style.setProperty("--scroll-offset", `${offsetPx}px`);
+}
+
 function setupScrollToTop() {
   const btn = $("btn-scroll-top");
   if (!btn) return;
@@ -244,6 +252,13 @@ function setupScrollToTop() {
   });
   toggle();
 }
+
+const headerEl = $("top");
+if (headerEl && typeof ResizeObserver !== "undefined") {
+  new ResizeObserver(syncScrollOffset).observe(headerEl);
+}
+window.addEventListener("resize", syncScrollOffset, { passive: true });
+syncScrollOffset();
 
 document.querySelectorAll(".shape-tab").forEach((btn) => {
   btn.addEventListener("click", () => {

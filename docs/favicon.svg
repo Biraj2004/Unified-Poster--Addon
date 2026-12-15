@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-label="UnifiedPoster favicon">
+  <rect width="32" height="32" rx="7" fill="#0E1413"/>
+  <g transform="translate(16, 16) skewY(-18) translate(-16, -16)">
+    <rect x="4" y="10" width="24" height="12" fill="none" stroke="#145C54" stroke-width="2.6"/>
+    <rect x="9.5" y="4.5" width="13" height="23" fill="none" stroke="#2F9B8E" stroke-width="2.2"/>
+    <rect x="12.5" y="22.5" width="7" height="2.2" fill="#F5F6F2"/>
+  </g>
+</svg>

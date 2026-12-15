@@ -108,10 +108,27 @@ export async function handleLogoRequest(
   if (bucket) isolateResourceTracker.recordR2ClassB(1);
   if (r2Hit && shouldSkipRegeneration(r2Hit, {}, freshness.r2MaxAgeMs)) {
     const cacheHeader = `${visibility}, max-age=${freshness.edgeMaxAgeSec}, stale-while-revalidate=${freshness.staleWhileRevalidateSec}`;
+    const ifNoneMatch = request.headers.get("if-none-match");
+    if (ifNoneMatch && r2Hit.etag && ifNoneMatch === r2Hit.etag) {
+      if (r2Hit.body && "cancel" in r2Hit.body) {
+        await r2Hit.body.cancel().catch(() => undefined);
+      }
+      return new Response(null, {
+        status: 304,
+        headers: {
+          "cache-control": cacheHeader,
+          etag: r2Hit.etag,
+          "access-control-allow-origin": "*",
+          "x-content-type-options": "nosniff",
+          "x-unifiedposter-cache": "R2_HIT_304",
+        },
+      });
+    }
     const res = new Response(isHead ? null : r2Hit.body, {
       status: 200,
       headers: {
         "content-type": r2Hit.contentType,
+        ...(r2Hit.size > 0 ? { "content-length": String(r2Hit.size) } : {}),
         "cache-control": cacheHeader,
         etag: r2Hit.etag,
         "access-control-allow-origin": "*",

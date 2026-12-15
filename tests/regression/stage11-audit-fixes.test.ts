@@ -179,4 +179,35 @@ describe("Stage 11 independent audit fixes", () => {
     expect(tierCalls.length).toBe(1);
     expect(tenantRes.status).toBe(403);
   });
+
+  it("returns 304 Not Modified on matching If-None-Match ETag for R2 cache hits (5G/Wi-Fi revalidation)", async () => {
+    const mockBucket = {
+      async get() {
+        return {
+          httpEtag: '"r2-etag-5g"',
+          size: 4,
+          uploaded: new Date(),
+          httpMetadata: { contentType: "image/webp" },
+          customMetadata: { contentType: "image/webp", createdAtMs: String(Date.now()) },
+          body: new ReadableStream({
+            start(c) {
+              c.enqueue(new Uint8Array([0x52, 0x49, 0x46, 0x46]));
+              c.close();
+            },
+          }),
+        };
+      },
+    } as unknown as R2Bucket;
+
+    const url = new URL("https://poster.example.com/poster?id=tt1375666&type=movie");
+    const res304 = await handleArtworkRequest(
+      new Request(url, { headers: { "if-none-match": '"r2-etag-5g"' } }),
+      url,
+      { env: { ARTWORK_BUCKET: mockBucket }, fetchFn: async () => new Response("unused", { status: 500 }), credentials: {} },
+    );
+
+    expect(res304.status).toBe(304);
+    expect(res304.headers.get("etag")).toBe('"r2-etag-5g"');
+    expect(res304.headers.get("x-unifiedposter-cache")).toBe("R2_HIT_304");
+  });
 });

@@ -1,0 +1,26 @@
+{
+  "name": "UnifiedPoster",
+  "short_name": "UnifiedPoster",
+  "description": "Cloudflare-native artwork, transparent logo, and episode thumbnail Worker by Biraj Sarkar.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0E1413",
+  "theme_color": "#145C54",
+  "icons": [
+    {
+      "src": "./logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "./logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "./apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}

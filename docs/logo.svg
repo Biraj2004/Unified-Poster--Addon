@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="UnifiedPoster mark">
+  <rect width="512" height="512" rx="112" fill="#0E1413"/>
+  <g transform="translate(256, 256) skewY(-18) translate(-256, -256)">
+    <!-- Overlapping landscape frame (#145C54) -->
+    <polygon points="104,174 408,174 408,338 104,338" fill="none" stroke="#145C54" stroke-width="26" stroke-linejoin="miter"/>
+    <!-- Vertical 2:3 poster frame (#2F9B8E) -->
+    <rect x="172" y="102" width="168" height="308" fill="none" stroke="#2F9B8E" stroke-width="18"/>
+    <!-- Lower-third optical title logo baseline (#F5F6F2) -->
+    <rect x="216" y="346" width="80" height="16" fill="#F5F6F2"/>
+  </g>
+</svg>

@@ -1,14 +1,102 @@
-# UnifiedPoster
+<p align="center">
+  <img src="docs/logo.svg" alt="UnifiedPoster mark" width="88" height="88" />
+</p>
 
-UnifiedPoster is an independent, Cloudflare-native artwork, transparent title-logo, landscape backdrop, and on-demand episode thumbnail Worker built in strict TypeScript (`src/`), targeting **UnifiedMeta**, **AIOMetadata**, **AniSync**, **Stremio**, **Nuvio Mobile**, **Nuvio Android TV**, and **Nuvio Web**.
+<h1 align="center">UnifiedPoster</h1>
 
-## Priorities
+<p align="center">
+  <strong>Identity-First, Cloudflare-Native Artwork, Transparent Logo &amp; Episode Thumbnail Engine</strong><br/>
+  Built for Stremio, Nuvio (Android, Android TV, Web), UnifiedMeta, AIOMetadata, and AniSync
+</p>
 
-1. **Content identity accuracy** — distinguishes native namespaces (`imdb`, `tmdb`, `tvdb`, `kitsu`, `anilist`, `mal`, `anidb`), `movie` vs `series`, `anime_movie` vs `anime_series`, seasons, split cours, specials, OVAs, ONAs, and compilations.
-2. **Anime parity** — verified season/cour resolution, TVDB/native artwork preferences, and verified episode canon/filler badges without altering playback IDs or episode numbering.
-3. **Cloudflare Free efficiency** — single Worker with Workers Caching entrypoint (`ArtworkCacheTier`), zero-copy R2 persistence streaming, `Cache API` edge layer, and conservative project-level quota admission (`10,000` req/day, `3,000` Images transforms/month, `2 GB` R2 default / `3 GB` ceiling).
-4. **Collision-safe logo engine** — `native_if_original,native,english,original` language priority, optical/box fitting, visible-bounds anchoring, subject-safe clamping, contrast scrims, and standalone alpha-preserving `/logo` output.
-5. **Security & tenant isolation** — stateless AES-256-GCM sealed `up1.` tokens, HMAC-SHA-256 query signing, SSRF allowlisting (`TRUSTED_ARTWORK_HOSTS`, `redirect: "manual"`), per-API-key TVDB token caches, and strict CSP (`docs/_headers`).
+<p align="center">
+  <img src="docs/og-image.png" alt="UnifiedPoster architectural overview banner" width="820" />
+</p>
+
+---
+
+## What Problem UnifiedPoster Solves
+
+1. **Origin Latency & Slow-Mobile Timeouts:** External poster generators (`CF-Cache-Status: DYNAMIC`) add `315–480 ms` warm origin TTFB on 5G (`361 ms` TTFB / `461 ms` decode on Airtel 5G), while unoptimized upstream artwork (raw Kitsu `195 KB–5.10 MB` PNGs or `441–462 KB` TVDB covers) stalls slow mobile links (`1/6` Kitsu assets completed in `25 s` on `256 Kbps` simulation; TVDB covers took `14.6–15.5 s`).
+2. **Anime Season, Split-Cour & Remake Collisions:** Generic IMDb/TMDB series lookups collapse *Bleach (2004)* onto *TYBW Part 1/2*, *Demon Slayer* movies onto TV recuts, *Tomodachi Game* anime onto live-action dramas, and *One Piece 3D2Y* onto double-titled covers.
+3. **Upcoming & Newly Releasing Titles Must Arrive on Time:** Catalog rows, episode lists, and streams flow from `UNI-Metadata-Sync` / AIOMetadata / AniSync with **`0 ms` dependency on UnifiedPoster**. For upcoming or current-year releases (e.g., an imminent film release window or new anime cour), UnifiedPoster tightens caching to **`1 h` edge / `12 h` R2 / `60 s` `404`** so newly published key art lands rapidly.
+4. **Shared Cloudflare Free Account Safety:** Engineered in strict TypeScript to consume at most `10%` of Cloudflare's daily Worker request allowance (`10,000/day`), `20%` of Free R2 storage (`2 GB`), and bounded monthly Images transforms (`3,000/month`) across a 5-service ecosystem.
+
+---
+
+## Architecture & Ecosystem Integration
+
+### Request & Multi-Layer Cache Flow
+
+```mermaid
+flowchart TD
+  Client["Stremio / Nuvio Android / Nuvio TV / Nuvio Web / UnifiedMeta"] --> Gateway["Default Worker Gateway"]
+  Gateway -->|"Private up1. / sig / auth"| Isolated["Direct Isolated Route (Private Cache)"]
+  Gateway -->|"Public canonical query URL"| EdgeTier["ArtworkCacheTier Worker Entrypoint"]
+  EdgeTier -->|"L1 Edge / Cache API Hit"| Client
+  Isolated --> R2Check{"L2 R2 Cache Hit?"}
+  EdgeTier -->|"L1 Miss"| R2Check
+  R2Check -->|"ETag matches If-None-Match"| NotMod["HTTP 304 Not Modified (0 B body)"]
+  R2Check -->|"Fresh R2 stream"| StreamR2["Stream R2 Object + Populate L1 GET"]
+  R2Check -->|"Miss / Stale"| Admission["Quota Admission (70 / 85 / 95 / 100%) + Single-Flight Coalesce"]
+  Admission -->|"Over Quota / Error"| LKG{"L3 LKG in R2?"}
+  LKG -->|"Yes"| ReturnLKG["Serve Preset-Scoped LKG"]
+  LKG -->|"No"| SafeFB["Trusted CDN 302 or 404/503 (0 ms Meta Delay)"]
+  Admission -->|"Admitted"| Resolve["Crosswalk Identity + Bounded Provider Fetch"]
+  Resolve --> Render["env.IMAGES (.transform + scrim + optical logo + badge)"]
+  Render --> Persist["Write R2 + LKG -> Return WebP/PNG"]
+```
+
+### 5-Service Ecosystem & Resource Allocation
+
+| Service | Host Runtime | Cloudflare Free Usage | Ecosystem Role |
+|---|---|---|---|
+| [`UNI-Metadata-Sync`](https://github.com/Biraj2004/UNI-Metadata-Sync) | Cloudflare Workers Free | Primary metadata Worker (`~90k` req/day headroom shared; `0` R2 ops, `0` Images) | Aggregated Stremio/Nuvio catalog, metadata, native IDs & episode lists |
+| **UnifiedPoster** | Cloudflare Workers Free + GitHub Pages (`docs/`) | Capped `10,000` req/day (`10%`), `2 GB` R2 (`20%`), `3,000` Images/mo (`60%` max) | Artwork compositor, transparent title `/logo`, & `/thumbnail` engine |
+| `NuvioWebEnhanced` | Vercel / Static Web | `0%` Cloudflare usage | Browser media client displaying posters, landscapes, logos & episode stills |
+| `torbox-library-sync-addon` | Vercel Serverless | `0%` Cloudflare usage | Personal TorBox cloud debrid stream resolver |
+| `nuvio-google-search` | Chrome / Firefox MV3 Extension | `0%` Cloudflare usage | Client-side search overlay launching titles into Nuvio Web |
+
+```mermaid
+flowchart LR
+  Ext["nuvio-google-search (Browser MV3)"] -->|Opens Title| Web["NuvioWebEnhanced / Nuvio Mobile & TV"]
+  Web -->|Catalog & Meta JSON| UM["UNI-Metadata-Sync (Cloudflare Free)"]
+  Web -->|Direct Cloud Streams| TB["TorBox Library Sync (Vercel)"]
+  UM -->|"Poster Template (Custom /poster Slot)"| UP["UnifiedPoster Worker (CF Free + R2 + Images)"]
+  Web -->|"Direct /poster, /logo, /thumbnail"| UP
+  Pages["GitHub Pages (docs/)"] -.->|"Static Configurator & Public URL Templates"| UM
+```
+
+---
+
+## Pairing UnifiedPoster with UnifiedMeta (Instead of Posters+)
+
+Instead of pasting a Posters+ URL into `UNI-Metadata-Sync`'s custom poster URL setting:
+
+1. Generate your sealed `/up1.<token>/poster?id={id}&tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&type={type}&shape={shape}` template via the configurator UI (hosted on your Worker or GitHub Pages from `docs/`).
+2. Paste that UnifiedPoster URL into UnifiedMeta's optional custom poster slot.
+3. **Why this stays fast & fail-safe:**
+   - UnifiedMeta hashes and wraps downstream poster requests with its own HMAC guard and enforces `redirect: "manual"` with a ~`4.5 s` timeout (matching UnifiedPoster's internal `4.2 s` generation deadline).
+   - **Important optimization:** When called from UnifiedMeta, omit `&fb=` on the outbound template so any rare miss or `95%+` quota cutoff returns clean `404`/`503` instead of `302`, allowing `UNI-Metadata-Sync` to fall back instantaneously to its verified native provider poster.
+   - Because UnifiedPoster persists rendered WebP outputs in R2 and serves `ETag` `304 Not Modified`, repeat PoP misses no longer re-hit origin compute or Images transforms (`guides/HANDOFF.md#4-proposed-opt-in-unifiedmeta-uni-metadata-sync-integration`).
+
+---
+
+## Before vs After Metrics Summary
+
+*(Measured references from [`UNI-Metadata-Sync` Airtel 5G / `256 Kbps` audit](guides/COMPATIBILITY-REPORT.md) and local `workerd` runs in [`benchmarks/results/local-workerd-benchmark.json`](benchmarks/results/local-workerd-benchmark.json). Live Cloudflare staging PoP metrics are pending authorized deployment.)*
+
+| Dimension | Before (Direct Posters+ / Raw CDNs) | After (UnifiedPoster `0.1.0`) |
+|---|---|---|
+| **Mobile Origin Cache Behavior** | `CF-Cache-Status: DYNAMIC`; `361 ms` warm TTFB / `461 ms` decode (Airtel 5G) | Two-tier `ArtworkCacheTier` + `caches.default` + streaming R2 (`ETag` `304 Not Modified`) |
+| **Slow 256 Kbps / 5G Payload Size** | Raw Kitsu `195 KB–5.10 MB` (`1/6` completed); TVDB `441–462 KB` (`14.6–15.5 s`) | Targeted presets (`300x450` / `500x750` WebP, ~`40–80 KB` target) |
+| **Local `workerd` Uncached Render** | External Python/Sharp VPS | Portrait Compact `42.07 ms` p50; Portrait Standard `68.45 ms` p50 / `69.43 ms` p95 |
+| **Standalone Logo WebP (`160x64`)** | Coupled inside poster endpoint | Dedicated `/logo`: `16.96 ms` p50 / `18.80 ms` p95, forces alpha PNG/WebP (never JPEG) |
+| **Concurrent `24`-Poster Burst** | — | Stage 10 `440.75 ms` -> **Stage 12 `387.87 ms` (`-12%`, `24/24` OK)** |
+| **Upcoming Release Freshness** | `24 h` edge / `30 d` R2 / `1 h` `302` fallback | **`1 h` edge / `12 h` R2 / `60 s` `404` / `5 min` `302`** |
+| **Test & Verification Gate** | `46/46` initial | **`52/52` tests (`11` suites), `0` lint warnings, `159.49 kB` (`36.55 KiB` gzip upload)** |
+
+---
 
 ## Quick Start
 
@@ -26,19 +114,22 @@ For local Cloudflare `workerd` development:
 
 ```bash
 copy .dev.vars.example .dev.vars
+# Populate TMDB_API_KEY, TVDB_API_KEY, MDBLIST_API_KEY, ADMIN_TOKEN, POSTER_SIGNING_SECRET
 npm run dev
 ```
 
-Static site deployment on **GitHub Pages**: publish directly from the `/docs` directory (`docs/index.html`, `docs/.nojekyll`, zero build step). Cloudflare Worker deployments serve the same `/docs` assets via `cloudflare.config.ts`.
+For static **GitHub Pages** hosting, enable **Settings -> Pages -> Deploy from a branch -> `main` -> `/docs`**.
+
+---
 
 ## Guides
 
-- [Architecture](guides/ARCHITECTURE.md)
-- [HTTP API & Templates](guides/API.md)
+- [Architecture & System Design](guides/ARCHITECTURE.md)
+- [HTTP API & Client Templates](guides/API.md)
 - [Configuration & Posters+ Mapping](guides/CONFIGURATION.md)
-- [Anime Parity](guides/ANIME-PARITY.md)
-- [Logo Engine](guides/LOGO-ENGINE.md)
-- [Cache Design & Quota Protection](guides/CACHE-DESIGN.md)
+- [Anime & Episode Parity](guides/ANIME-PARITY.md)
+- [Logo Engine & Collision Layout](guides/LOGO-ENGINE.md)
+- [Cache Design, Freshness & Quotas](guides/CACHE-DESIGN.md)
 - [Compatibility Report](guides/COMPATIBILITY-REPORT.md)
 - [Benchmark Report](guides/BENCHMARK-REPORT.md)
 - [Security Review](guides/SECURITY-REVIEW.md)
@@ -46,8 +137,12 @@ Static site deployment on **GitHub Pages**: publish directly from the `/docs` di
 - [Local Testing](guides/LOCAL-TESTING.md)
 - [Deployment](guides/DEPLOYMENT.md)
 - [Rollback](guides/ROLLBACK.md)
-- [Handoff](guides/HANDOFF.md)
+- [Engineering Handoff](guides/HANDOFF.md)
 
-## License
+---
 
-Licensed under [GNU AGPL-3.0-or-later](LICENSE). See [NOTICE](NOTICE) and [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for upstream attributions.
+## Author, Credits & License
+
+- **Author & Maintainer:** **Biraj Sarkar** ([iambiraj.vercel.app](https://iambiraj.vercel.app) · [@Biraj2004](https://github.com/Biraj2004) · `birajsarkar67@gmail.com`)
+- **Upstream Projects Studied & Credited:** [UmbraProjects/PostersPlus](https://github.com/UmbraProjects/PostersPlus) (`AGPL-3.0`), [Eful97/Pictorium](https://github.com/Eful97/Pictorium) (`AGPL-3.0` + Section 7(b)), [Biraj2004/UNI-Metadata-Sync](https://github.com/Biraj2004/UNI-Metadata-Sync) (`AGPL-3.0-or-later`), [NuvioMedia/NuvioMobile](https://github.com/NuvioMedia/NuvioMobile) (`GPL-3.0`), [Biraj2004/nuvio-web-enhanced](https://github.com/Biraj2004/nuvio-web-enhanced), [cedya77/aiometadata](https://github.com/cedya77/aiometadata), [atharvkharbade/anisync-addon](https://github.com/atharvkharbade/anisync-addon), [Stremio/stremio-addon-sdk](https://github.com/Stremio/stremio-addon-sdk), and [Kometa-Team/Anime-IDs](https://github.com/Kometa-Team/Anime-IDs) (`MIT`). See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) and [NOTICE](NOTICE) for full pinned revisions and attribution details.
+- **License:** [GNU AGPL-3.0-or-later](LICENSE).
