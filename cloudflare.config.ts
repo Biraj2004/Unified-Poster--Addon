@@ -13,7 +13,7 @@ export default defineConfig(({ mode }) => ({
       ArtworkCacheTier: exports.worker({ cache: { enabled: true } }),
     },
     assets: {
-      runWorkerFirst: ["/api/*", "/poc/*", "/artwork/*", "/poster", "/logo", "/thumbnail"],
+      runWorkerFirst: ["/api/*", "/poc/*", "/artwork/*", "/poster", "/logo", "/thumbnail", "/up1.*"],
     },
     env: {
       IMAGES: bindings.images(),

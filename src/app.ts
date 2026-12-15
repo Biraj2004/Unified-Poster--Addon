@@ -1,28 +1,229 @@
+import type { ProviderCredentials } from "./artwork/resolve.ts";
+import { normalizeEnvConfig } from "./config/normalize.ts";
+import { buildIntegrationTemplates } from "./integrations/templates.ts";
+import { isolateResourceTracker } from "./resources/accounting.ts";
+import { evaluateQuotaTier } from "./resources/budgets.ts";
+import { handleArtworkRequest } from "./routes/artwork.ts";
 import { handleHealthRequest } from "./routes/health.ts";
+import { handleLogoRequest } from "./routes/logo.ts";
 import { handlePocRenderRequest } from "./routes/poc.ts";
+import { handleThumbnailRequest } from "./routes/thumbnail.ts";
+import { extractBearerOrHeaderToken, timingSafeSecretMatch } from "./security/auth.ts";
+import {
+  deriveHmacKey,
+  sealTenantConfig,
+  unsealTenantConfig,
+  verifyArtworkSignature,
+} from "./security/signing.ts";
+import {
+  checkRateLimit,
+  isSameOriginWriteRequest,
+  validateRequestShape,
+} from "./security/validation.ts";
+
+function jsonError(status: number, error: string): Response {
+  return new Response(JSON.stringify({ ok: false, error }), {
+    status,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "private, no-store",
+      "x-content-type-options": "nosniff",
+    },
+  });
+}
+
+function readEnvCredentials(env: Record<string, unknown>): ProviderCredentials {
+  const str = (k: string): string | undefined => {
+    const v = env[k];
+    return typeof v === "string" && v.trim().length > 0 ? v.trim() : undefined;
+  };
+  return {
+    tmdbApiKey: str("TMDB_API_KEY"),
+    tvdbApiKey: str("TVDB_API_KEY"),
+    fanartApiKey: str("FANART_API_KEY"),
+    mdblistApiKey: str("MDBLIST_API_KEY"),
+  };
+}
+
+function stripLeadingToken(pathname: string): {
+  readonly token?: string;
+  readonly routePath: string;
+} {
+  const match = /^\/(up1\.[A-Za-z0-9_-]+)(\/(?:poster|artwork|logo|thumbnail))$/.exec(pathname);
+  if (match && match[1] && match[2]) {
+    return { token: match[1], routePath: match[2] };
+  }
+  return { routePath: pathname };
+}
 
 export async function routeRequest(
   request: Request,
   env: Record<string, unknown>,
-  _ctx?: ExecutionContext,
+  ctx?: ExecutionContext,
 ): Promise<Response> {
   const url = new URL(request.url);
-  if (url.href.length > 4096) {
-    return new Response(JSON.stringify({ ok: false, error: "url_too_long" }), {
-      status: 414,
-      headers: {
-        "content-type": "application/json; charset=utf-8",
-        "cache-control": "private, no-store",
-      },
-    });
+  const shapeCheck = validateRequestShape(url);
+  if (!shapeCheck.ok) {
+    return jsonError(shapeCheck.status, shapeCheck.reason);
   }
+
+  const runtime = normalizeEnvConfig(env);
 
   if (url.pathname === "/api/health") {
     return handleHealthRequest({ env });
   }
 
+  if (url.pathname === "/api/diagnostics") {
+    const token = extractBearerOrHeaderToken(request);
+    if (!(await timingSafeSecretMatch(token, runtime.adminToken))) {
+      return jsonError(403, "unauthorized");
+    }
+    const usage = isolateResourceTracker.snapshot();
+    const tier = evaluateQuotaTier(usage, runtime.budgets);
+    return new Response(
+      JSON.stringify({
+        ok: true,
+        tier,
+        usage,
+        budgets: runtime.budgets,
+      }),
+      {
+        status: 200,
+        headers: {
+          "content-type": "application/json; charset=utf-8",
+          "cache-control": "private, no-store",
+        },
+      },
+    );
+  }
+
+  if (url.pathname === "/api/setup") {
+    if (request.method !== "POST") {
+      return new Response("Method Not Allowed", { status: 405, headers: { allow: "POST" } });
+    }
+    if (!isSameOriginWriteRequest(request, url.origin)) {
+      return jsonError(403, "cross_origin_rejected");
+    }
+    if (!runtime.signingSecret) {
+      return jsonError(503, "signing_secret_not_configured");
+    }
+    const bodyText = await request.text();
+    if (bodyText.length > 8192) {
+      return jsonError(413, "payload_too_large");
+    }
+    let body: Record<string, unknown>;
+    try {
+      body = JSON.parse(bodyText) as Record<string, unknown>;
+    } catch {
+      return jsonError(400, "invalid_json");
+    }
+    const cleanStr = (k: string): string | undefined => {
+      const v = body[k];
+      return typeof v === "string" && v.trim().length > 0 && v.trim().length <= 256
+        ? v.trim()
+        : undefined;
+    };
+
+    const sealedToken = await sealTenantConfig(runtime.signingSecret, {
+      tmdbApiKey: cleanStr("tmdbApiKey"),
+      tvdbApiKey: cleanStr("tvdbApiKey"),
+      fanartApiKey: cleanStr("fanartApiKey"),
+      mdblistApiKey: cleanStr("mdblistApiKey"),
+      queryPreset: cleanStr("queryPreset"),
+    });
+    const templates = buildIntegrationTemplates(url.origin, { sealedToken });
+
+    return new Response(
+      JSON.stringify({
+        ok: true,
+        templates,
+      }),
+      {
+        status: 201,
+        headers: {
+          "content-type": "application/json; charset=utf-8",
+          "cache-control": "private, no-store",
+        },
+      },
+    );
+  }
+
   if (url.pathname === "/poc/render") {
     return handlePocRenderRequest(request, url, env);
+  }
+
+  const { token, routePath } = stripLeadingToken(url.pathname);
+  const isArtworkRoute =
+    routePath === "/poster" ||
+    routePath === "/artwork" ||
+    routePath === "/logo" ||
+    routePath === "/thumbnail";
+
+  if (isArtworkRoute) {
+    const limiter = env.PUBLIC_ARTWORK_LIMIT as RateLimit | undefined;
+    const clientIp = request.headers.get("cf-connecting-ip") ?? "local";
+    if (!(await checkRateLimit(limiter, `art:${clientIp}`))) {
+      return new Response(JSON.stringify({ ok: false, error: "rate_limited" }), {
+        status: 429,
+        headers: {
+          "content-type": "application/json; charset=utf-8",
+          "cache-control": "private, no-store",
+          "retry-after": "60",
+        },
+      });
+    }
+
+    let effectiveUrl = url;
+    let credentials = readEnvCredentials(env);
+    let tenantScope: string | undefined;
+
+    if (token) {
+      if (!runtime.signingSecret) return jsonError(503, "signing_secret_not_configured");
+      const unsealed = await unsealTenantConfig(runtime.signingSecret, token);
+      if (!unsealed) return jsonError(403, "invalid_token");
+      tenantScope = unsealed.tenantDigest;
+      credentials = {
+        tmdbApiKey: unsealed.config.tmdbApiKey ?? credentials.tmdbApiKey,
+        tvdbApiKey: unsealed.config.tvdbApiKey ?? credentials.tvdbApiKey,
+        fanartApiKey: unsealed.config.fanartApiKey ?? credentials.fanartApiKey,
+        mdblistApiKey: unsealed.config.mdblistApiKey ?? credentials.mdblistApiKey,
+      };
+      if (unsealed.config.queryPreset) {
+        const merged = new URL(url.href);
+        const presetParams = new URLSearchParams(unsealed.config.queryPreset);
+        for (const [k, v] of presetParams) {
+          if (!merged.searchParams.has(k)) merged.searchParams.set(k, v);
+        }
+        effectiveUrl = merged;
+      }
+    } else if (url.searchParams.has("sig")) {
+      if (!runtime.signingSecret) return jsonError(403, "invalid_signature");
+      const hmacKey = await deriveHmacKey(runtime.signingSecret);
+      const verified = await verifyArtworkSignature(hmacKey, url.searchParams);
+      if (!verified) return jsonError(403, "invalid_signature");
+    }
+
+    if (routePath === "/logo") {
+      return handleLogoRequest(request, effectiveUrl, {
+        env,
+        fetchFn: fetch,
+        credentials,
+      });
+    }
+    if (routePath === "/thumbnail") {
+      return handleThumbnailRequest(request, effectiveUrl, {
+        env,
+        fetchFn: fetch,
+        ctx,
+      });
+    }
+    return handleArtworkRequest(request, effectiveUrl, {
+      env,
+      fetchFn: fetch,
+      credentials,
+      ctx,
+      tenantScope,
+    });
   }
 
   const assets = env.ASSETS as Fetcher | undefined;
@@ -30,11 +231,5 @@ export async function routeRequest(
     return assets.fetch(request);
   }
 
-  return new Response(JSON.stringify({ ok: false, error: "not_found" }), {
-    status: 404,
-    headers: {
-      "content-type": "application/json; charset=utf-8",
-      "cache-control": "private, no-store",
-    },
-  });
+  return jsonError(404, "not_found");
 }
