@@ -102,7 +102,8 @@ export async function handleSearchRequest(
   const tmdbKey = headerTmdbKey || envTmdbKey;
 
   const signal = AbortSignal.timeout(3_400);
-  const items: SearchResultItem[] = [];
+  const primaryItems: SearchResultItem[] = [];
+  const kitsuItems: SearchResultItem[] = [];
   const tasks: Array<Promise<void>> = [];
 
   if (tmdbKey) {
@@ -121,7 +122,7 @@ export async function handleSearchRequest(
           if (!title) continue;
           const date = row.release_date ?? row.first_air_date ?? "";
           const isAnime = Array.isArray(row.genre_ids) && row.genre_ids.includes(16);
-          items.push({
+          primaryItems.push({
             id: `tmdb:${row.id}`,
             tmdbId: row.id,
             mediaType,
@@ -131,7 +132,7 @@ export async function handleSearchRequest(
             year: date ? date.slice(0, 4) : undefined,
             thumbUrl: row.poster_path ? `https://image.tmdb.org/t/p/w185${row.poster_path}` : undefined,
           });
-          if (items.length >= 6) break;
+          if (primaryItems.length >= 6) break;
         }
       }),
     );
@@ -145,7 +146,7 @@ export async function handleSearchRequest(
           if (!res.ok || !Array.isArray(res.data.metas)) return;
           for (const m of res.data.metas.slice(0, 3)) {
             if (!m.id || !m.name) continue;
-            items.push({
+            primaryItems.push({
               id: m.id,
               imdbId: /^tt\d+$/.test(m.id) ? m.id : undefined,
               mediaType: kind,
@@ -179,7 +180,7 @@ export async function handleSearchRequest(
         const subtype = (attrs.subtype ?? "TV").toUpperCase();
         const mediaType = subtype === "MOVIE" ? "movie" : "series";
         const thumb = attrs.posterImage?.small ?? attrs.posterImage?.medium;
-        items.push({
+        kitsuItems.push({
           id: `kitsu:${kitsuId}`,
           kitsuId,
           mediaType,
@@ -194,6 +195,21 @@ export async function handleSearchRequest(
   );
 
   await Promise.allSettled(tasks);
+
+  // Deterministic relevance merge: exact title hits first, keeping TMDB/Cinemeta ordered ahead of fuzzy Kitsu hits.
+  const normQuery = rawQuery.toLowerCase();
+  const titleRank = (item: SearchResultItem, isPrimary: boolean): number => {
+    const t = item.title.trim().toLowerCase();
+    if (t === normQuery) return isPrimary ? 0 : 1;
+    if (t.startsWith(normQuery)) return isPrimary ? 2 : 3;
+    return isPrimary ? 4 : 5;
+  };
+  const items = [
+    ...primaryItems.map((item, idx) => ({ item, rank: titleRank(item, true), idx })),
+    ...kitsuItems.map((item, idx) => ({ item, rank: titleRank(item, false), idx: idx + 100 })),
+  ]
+    .sort((a, b) => a.rank - b.rank || a.idx - b.idx)
+    .map((entry) => entry.item);
 
   return new Response(
     JSON.stringify({

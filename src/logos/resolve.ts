@@ -7,6 +7,7 @@ import type { LogoCandidate } from "./validate.ts";
 export interface LogoSelectionOutcome {
   readonly action: "apply_logo" | "keep_original_artwork" | "no_logo";
   readonly selectedLogo?: LogoCandidate;
+  readonly candidates?: readonly LogoCandidate[];
   readonly reason: string;
 }
 
@@ -47,6 +48,7 @@ export function resolveLogoSelection(
   return {
     action: "apply_logo",
     selectedLogo: ranked.selected,
+    candidates: ranked.ranked,
     reason: `matched_lang_${ranked.selected.language ?? "neutral"}`,
   };
 }

@@ -32,7 +32,7 @@ function artworkResponseHeaders(extra: Record<string, string>): Record<string, s
   return {
     "access-control-allow-origin": "*",
     "access-control-expose-headers":
-      "x-unifiedposter-cache, x-unifiedposter-transforms, x-unifiedposter-art-source, x-unifiedposter-logo-action, x-unifiedposter-logo-reason",
+      "x-unifiedposter-cache, x-unifiedposter-transforms, x-unifiedposter-art-source, x-unifiedposter-logo-action, x-unifiedposter-logo-reason, x-unifiedposter-draw-mode",
     "referrer-policy": "no-referrer",
     "x-content-type-options": "nosniff",
     ...extra,
@@ -155,6 +155,8 @@ export async function handleArtworkRequest(
     tenantScope: deps.tenantScope,
   });
 
+  const drawMode = request.headers.get("cf-ray") ? "production" : "local-sim";
+
   // L1 edge cache fast-path (shared only for public requests)
   if (!isTenantScoped) {
     const edgeHit = await readEdgeCache(preliminaryKeys.edgeCachePath);
@@ -165,9 +167,11 @@ export async function handleArtworkRequest(
       if (ifNoneMatch && edgeEtag && ifNoneMatch === edgeEtag) {
         await edgeHit.body?.cancel().catch(() => undefined);
         edgeHeaders.set("x-unifiedposter-cache", "EDGE_HIT_304");
+        edgeHeaders.set("x-unifiedposter-draw-mode", drawMode);
         return new Response(null, { status: 304, headers: edgeHeaders });
       }
       edgeHeaders.set("x-unifiedposter-cache", "EDGE_HIT");
+      edgeHeaders.set("x-unifiedposter-draw-mode", drawMode);
       if (request.method === "HEAD") {
         await edgeHit.body?.cancel().catch(() => undefined);
         return new Response(null, { status: edgeHit.status, headers: edgeHeaders });
@@ -193,6 +197,7 @@ export async function handleArtworkRequest(
           "cache-control": cacheHeader,
           etag: r2Hit.etag,
           "x-unifiedposter-cache": "R2_HIT_304",
+          "x-unifiedposter-draw-mode": drawMode,
         }),
       });
     }
@@ -204,6 +209,7 @@ export async function handleArtworkRequest(
         "cache-control": cacheHeader,
         etag: r2Hit.etag,
         "x-unifiedposter-cache": "R2_HIT",
+        "x-unifiedposter-draw-mode": drawMode,
       }),
     });
     if (!isTenantScoped && !isHead) {
@@ -448,6 +454,7 @@ export async function handleArtworkRequest(
       "x-unifiedposter-art-source": coalesced.value.artSource,
       "x-unifiedposter-logo-action": coalesced.value.logoAction,
       "x-unifiedposter-logo-reason": coalesced.value.logoReason,
+      "x-unifiedposter-draw-mode": drawMode,
     }),
   });
   if (!isTenantScoped && !isHead) {

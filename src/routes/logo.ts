@@ -154,7 +154,7 @@ export async function handleLogoRequest(
   }
 
   const coalesced = await coalesceInflight(keys.primaryKey, async () => {
-    const signal = AbortSignal.timeout(4_000);
+    const signal = AbortSignal.timeout(4_500);
     const artResult = await resolveArtworkForIdentity(
       deps.fetchFn,
       identity,
@@ -180,25 +180,41 @@ export async function handleLogoRequest(
       };
     }
 
-    const logoUrl = validateExternalHttpsUrl(logoChoice.selectedLogo.url);
-    if (!logoUrl) {
-      return { ok: false as const, status: 502, error: "invalid_logo_url", cacheControl: "private, no-store" };
+    const candidates = logoChoice.candidates && logoChoice.candidates.length > 0
+      ? logoChoice.candidates.slice(0, 2)
+      : [logoChoice.selectedLogo];
+
+    let chosenCandidate = candidates[0]!;
+    let fetchedLogoUrl: URL | undefined;
+    let fetchedBytes: Uint8Array | undefined;
+    let fetchedCt = "image/png";
+
+    for (const candidate of candidates) {
+      const candidateUrl = validateExternalHttpsUrl(candidate.url);
+      if (!candidateUrl) continue;
+      const attempt = await fetchBoundedRaster(deps.fetchFn, candidateUrl, { timeoutMs: 2800, signal });
+      if (attempt.ok && matchesRasterMagic(attempt.bytes, attempt.contentType)) {
+        chosenCandidate = candidate;
+        fetchedLogoUrl = candidateUrl;
+        fetchedBytes = attempt.bytes;
+        fetchedCt = attempt.contentType;
+        break;
+      }
     }
 
-    const fetched = await fetchBoundedRaster(deps.fetchFn, logoUrl, { timeoutMs: 2500, signal });
-    if (!fetched.ok || !matchesRasterMagic(fetched.bytes, fetched.contentType)) {
+    if (!fetchedLogoUrl || !fetchedBytes) {
       return { ok: false as const, status: 502, error: "logo_fetch_failed", cacheControl: "private, no-store" };
     }
 
     // Standalone logo output preserves alpha transparency (PNG or lossless/alpha WebP, never JPEG).
     const images = deps.env.IMAGES as ImagesBinding | undefined;
-    let finalBytes = fetched.bytes;
-    let finalCt = fetched.contentType;
+    let finalBytes = fetchedBytes;
+    let finalCt = fetchedCt;
 
     if (images && typeof images.input === "function") {
       try {
         const rendered = await renderWithCloudflareImages(images, {
-          baseBytes: fetched.bytes,
+          baseBytes: fetchedBytes,
           width: 500,
           height: 220,
           fit: "contain",
@@ -220,9 +236,9 @@ export async function handleLogoRequest(
       ok: true as const,
       bytes: finalBytes,
       contentType: finalCt,
-      sourceUrl: logoUrl.href,
-      lang: logoChoice.selectedLogo.language ?? "neutral",
-      source: logoChoice.selectedLogo.source,
+      sourceUrl: fetchedLogoUrl.href,
+      lang: chosenCandidate.language ?? "neutral",
+      source: chosenCandidate.source,
     };
   });
 
