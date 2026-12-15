@@ -1,0 +1,22 @@
+# Dependencies and build outputs
+node_modules/
+dist/
+coverage/
+.wrangler/
+.cloudflare/
+
+# Local secrets and private configs (NEVER commit)
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.env
+.env.*
+!.env.example
+private/
+catalog_configs*.pdf
+benchmark-private/
+
+# OS and editor noise
+.DS_Store
+Thumbs.db
+*.log

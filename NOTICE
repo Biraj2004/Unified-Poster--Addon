@@ -1,0 +1,17 @@
+UnifiedPoster — NOTICE
+=====================
+
+UnifiedPoster — Cloudflare-native artwork service for movies, television series, and anime.
+Copyright (C) 2026 Biraj Sarkar (https://github.com/Biraj2004)
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as published
+by the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version. See LICENSE for details.
+
+Acknowledgments and AGPL-3.0 Section 7(b) attribution notices:
+- Inspired by and incorporates design/contract findings from:
+  - PostersPlus (https://github.com/UmbraProjects/PostersPlus), AGPL-3.0
+  - Pictorium (https://github.com/Eful97/Pictorium) by Eful97, AGPL-3.0
+    (retaining Pictorium attribution notice per Pictorium NOTICE)
+  - UnifiedMeta (https://github.com/Biraj2004/UNI-Metadata-Sync) by Biraj Sarkar, AGPL-3.0-or-later
