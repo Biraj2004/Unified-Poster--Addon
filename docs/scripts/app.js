@@ -13,8 +13,10 @@ const VALID_LP_STEPS = new Set([
 ]);
 
 let currentShape = "poster";
+let previewOverlayMode = "with-logo"; // "with-logo" (preferred) | "base-only"
 let selectedTitle = null; // { id, tmdbId?, imdbId?, kitsuId?, type, title, thumbUrl? }
 let previewDebounceTimer = null;
+let previewRequestSeq = 0;
 
 function resolveWorkerOrigin() {
   const custom = $("cfg-worker-url").value.trim();
@@ -238,7 +240,14 @@ function updateLocalOverlayPreview() {
   if ($("toggle-safe").checked) canvas.classList.add("show-safe");
 
   const realImg = $("preview-real-img");
+  const realLogo = $("preview-real-logo");
+  const scrimEl = $("preview-scrim");
   const isShowingLiveWorkerRender = Boolean(selectedTitle && !realImg.hidden && realImg.dataset.rendered === "true");
+
+  const overlayBar = $("overlay-mode-bar");
+  if (overlayBar) {
+    overlayBar.hidden = currentShape === "logo" || currentShape === "thumbnail";
+  }
 
   const showBadge =
     !isShowingLiveWorkerRender &&
@@ -251,13 +260,34 @@ function updateLocalOverlayPreview() {
   badge.hidden = !showBadge;
   badge.textContent = currentShape === "thumbnail" ? "Manga Canon" : "8.7";
 
-  logo.hidden = isShowingLiveWorkerRender || currentShape === "thumbnail";
+  const showMockupLogo =
+    !isShowingLiveWorkerRender &&
+    currentShape !== "thumbnail" &&
+    (previewOverlayMode === "with-logo" || currentShape === "logo");
+  logo.hidden = !showMockupLogo;
   const lmwr = clampNumeric($("cfg-lmwr").value, 0.76, 0.25, 0.95);
+  const lmhr = clampNumeric($("cfg-lmhr").value, 0.22, 0.08, 0.45);
   const lbr = clampNumeric($("cfg-lbr").value, 0.07, 0.02, 0.25);
+  const lshMode = $("cfg-lsh").value;
   logo.style.maxWidth = `${Math.round(lmwr * 100)}%`;
   logo.style.bottom = currentShape === "logo" ? "50%" : `${Math.round(lbr * 100)}%`;
   logo.style.transform = currentShape === "logo" ? "translate(-50%, 50%)" : "translateX(-50%)";
-  logo.classList.toggle("soft-shadow", $("cfg-lsh").value !== "off");
+  logo.classList.toggle("soft-shadow", lshMode !== "off");
+
+  if (realLogo && !realLogo.hidden) {
+    const isLandscape = currentShape === "landscape";
+    realLogo.classList.toggle("is-landscape", isLandscape);
+    realLogo.classList.toggle("no-shadow", lshMode === "off");
+    realLogo.classList.toggle("strong-shadow", lshMode === "strong");
+    realLogo.style.maxWidth = `${Math.round((isLandscape ? Math.min(0.45, lmwr) : lmwr) * 100)}%`;
+    realLogo.style.maxHeight = `${Math.round((isLandscape ? Math.max(0.24, lmhr) : lmhr) * 100)}%`;
+    realLogo.style.bottom = `${Math.round(lbr * 100)}%`;
+  }
+
+  if (scrimEl && !scrimEl.hidden) {
+    scrimEl.classList.toggle("is-strong", lshMode === "strong");
+    if (lshMode === "off") scrimEl.hidden = true;
+  }
 
   if (!selectedTitle) {
     const preset = $("cfg-preset").value;
@@ -267,14 +297,43 @@ function updateLocalOverlayPreview() {
   }
 }
 
+function clearLiveImages() {
+  const realImg = $("preview-real-img");
+  if (realImg.dataset.objUrl) {
+    URL.revokeObjectURL(realImg.dataset.objUrl);
+    delete realImg.dataset.objUrl;
+  }
+  realImg.hidden = true;
+  realImg.removeAttribute("src");
+  realImg.alt = "";
+  realImg.dataset.rendered = "false";
+
+  const realLogo = $("preview-real-logo");
+  if (realLogo) {
+    if (realLogo.dataset.objUrl) {
+      URL.revokeObjectURL(realLogo.dataset.objUrl);
+      delete realLogo.dataset.objUrl;
+    }
+    realLogo.hidden = true;
+    realLogo.removeAttribute("src");
+    realLogo.alt = "";
+  }
+  const scrimEl = $("preview-scrim");
+  if (scrimEl) scrimEl.hidden = true;
+}
+
 async function loadLiveTitlePreview() {
   if (!selectedTitle) {
+    clearLiveImages();
     updateLocalOverlayPreview();
     return;
   }
 
+  const reqSeq = ++previewRequestSeq;
   const workerOrigin = resolveWorkerOrigin();
   const realImg = $("preview-real-img");
+  const realLogo = $("preview-real-logo");
+  const scrimEl = $("preview-scrim");
   const meta = $("preview-meta");
   const chip = $("preview-status-chip");
   $("btn-clear-title").hidden = false;
@@ -287,6 +346,16 @@ async function loadLiveTitlePreview() {
   if (selectedTitle.tmdbId) q.set("tmdb_id", String(selectedTitle.tmdbId));
   if (selectedTitle.imdbId) q.set("imdb_id", selectedTitle.imdbId);
   if (selectedTitle.kitsuId) q.set("kitsu_id", String(selectedTitle.kitsuId));
+
+  const wantsLogoOverlay =
+    previewOverlayMode === "with-logo" &&
+    currentShape !== "logo" &&
+    currentShape !== "thumbnail" &&
+    !q.get("lp").split(",").includes("art");
+
+  if (previewOverlayMode === "base-only" && (currentShape === "poster" || currentShape === "landscape")) {
+    q.set("lp", "art");
+  }
 
   let endpoint = "/poster";
   if (currentShape === "logo") {
@@ -303,15 +372,41 @@ async function loadLiveTitlePreview() {
     q.set("fb", selectedTitle.thumbUrl);
   }
 
+  if (realLogo) {
+    if (realLogo.dataset.objUrl) {
+      URL.revokeObjectURL(realLogo.dataset.objUrl);
+      delete realLogo.dataset.objUrl;
+    }
+    realLogo.hidden = true;
+    realLogo.removeAttribute("src");
+  }
+  if (scrimEl) scrimEl.hidden = true;
+
   chip.textContent = "Loading...";
   const t0 = performance.now();
 
   if (workerOrigin) {
     const targetUrl = `${workerOrigin}${endpoint}?${q.toString()}`;
+    const isLocalHost =
+      window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost";
+    const lq = new URLSearchParams();
+    lq.set("id", selectedTitle.id);
+    lq.set("type", selectedTitle.type);
+    if (selectedTitle.tmdbId) lq.set("tmdb_id", String(selectedTitle.tmdbId));
+    if (selectedTitle.imdbId) lq.set("imdb_id", selectedTitle.imdbId);
+    if (selectedTitle.kitsuId) lq.set("kitsu_id", String(selectedTitle.kitsuId));
+    lq.set("lp", q.get("lp"));
+    lq.set("ol", q.get("ol"));
+    const parallelLogoUrl = wantsLogoOverlay && isLocalHost ? `${workerOrigin}/logo?${lq.toString()}` : null;
+
     try {
-      const res = await fetch(targetUrl);
+      const posterPromise = fetch(targetUrl);
+      const parallelLogoPromise = parallelLogoUrl ? fetch(parallelLogoUrl).catch(() => null) : Promise.resolve(null);
+      const [res, parallelLogoRes] = await Promise.all([posterPromise, parallelLogoPromise]);
+      if (reqSeq !== previewRequestSeq) return;
       if (res.ok && (res.headers.get("content-type") || "").startsWith("image/")) {
         const blob = await res.blob();
+        if (reqSeq !== previewRequestSeq) return;
         const objUrl = URL.createObjectURL(blob);
         if (realImg.dataset.objUrl) URL.revokeObjectURL(realImg.dataset.objUrl);
         realImg.dataset.objUrl = objUrl;
@@ -319,21 +414,50 @@ async function loadLiveTitlePreview() {
         realImg.alt = `${selectedTitle.title} (${currentShape})`;
         realImg.src = objUrl;
         realImg.hidden = false;
+
         const ms = Math.round(performance.now() - t0);
         const kb = (blob.size / 1024).toFixed(1);
         const cacheTag = res.headers.get("x-unifiedposter-cache") || "LIVE";
         const artSrc = res.headers.get("x-unifiedposter-art-source") || "provider";
         const logoAction = res.headers.get("x-unifiedposter-logo-action") || "none";
+        const drawMode = res.headers.get("x-unifiedposter-draw-mode") || "local-sim";
+
+        // When running under local cf dev simulator (which skips imageIndex !== 0 overlay draws),
+        // display the real Worker /logo image so "Poster + Logo" visually previews cleanly.
+        let logoModeNote = logoAction;
+        if (wantsLogoOverlay && drawMode === "local-sim" && logoAction === "apply_logo" && realLogo) {
+          let logoRes = parallelLogoRes;
+          if (!logoRes || !logoRes.ok) {
+            logoRes = await fetch(`${workerOrigin}/logo?${lq.toString()}`).catch(() => null);
+            if (reqSeq !== previewRequestSeq) return;
+          }
+          if (logoRes && logoRes.ok && (logoRes.headers.get("content-type") || "").startsWith("image/")) {
+            const logoBlob = await logoRes.blob();
+            if (reqSeq !== previewRequestSeq) return;
+            const logoObjUrl = URL.createObjectURL(logoBlob);
+            if (realLogo.dataset.objUrl) URL.revokeObjectURL(realLogo.dataset.objUrl);
+            realLogo.dataset.objUrl = logoObjUrl;
+            realLogo.alt = `${selectedTitle.title} logo`;
+            realLogo.src = logoObjUrl;
+            realLogo.hidden = false;
+            if (scrimEl && $("cfg-lsh").value !== "off") scrimEl.hidden = false;
+            logoModeNote = "apply_logo (poster + logo)";
+          }
+        } else if (previewOverlayMode === "base-only") {
+          logoModeNote = "base only (no logo overlay)";
+        }
+
         chip.textContent = `${cacheTag} · ${ms}ms`;
-        meta.textContent = `${selectedTitle.title} · ${currentShape} · ${kb} KB · art: ${artSrc} · logo: ${logoAction}`;
+        meta.textContent = `${selectedTitle.title} · ${currentShape} · ${kb} KB · art: ${artSrc} · logo: ${logoModeNote}`;
         updateLocalOverlayPreview();
         return;
       }
     } catch {
-      // Fall back cleanly below if static GitHub Pages or Worker offline.
+      if (reqSeq !== previewRequestSeq) return;
     }
   }
 
+  if (reqSeq !== previewRequestSeq) return;
   if (selectedTitle.thumbUrl && currentShape !== "logo") {
     realImg.dataset.rendered = "false";
     realImg.alt = `${selectedTitle.title} poster`;
@@ -342,8 +466,7 @@ async function loadLiveTitlePreview() {
     chip.textContent = "Source Fallback";
     meta.textContent = `${selectedTitle.title} · upstream preview (CSS overlays)`;
   } else {
-    realImg.hidden = true;
-    realImg.dataset.rendered = "false";
+    clearLiveImages();
     chip.textContent = "Unavailable";
     meta.textContent = `${selectedTitle.title} · add TMDB/TVDB key on Worker for live render`;
   }
@@ -567,7 +690,108 @@ document.querySelectorAll(".shape-tab").forEach((btn) => {
   });
 });
 
-document.querySelectorAll(".quick-pill").forEach((btn) => {
+document.querySelectorAll(".overlay-tab").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    previewOverlayMode = btn.dataset.overlayMode === "base-only" ? "base-only" : "with-logo";
+    document.querySelectorAll(".overlay-tab").forEach((other) => {
+      other.setAttribute("aria-pressed", String(other === btn));
+    });
+    if (selectedTitle) loadLiveTitlePreview();
+    else updateLocalOverlayPreview();
+  });
+});
+
+const LP_LABELS = {
+  native_if_original: "native_if_original",
+  native: "native",
+  english: "english",
+  original: "original",
+  neutral: "neutral",
+  art: "art (no logo)",
+};
+
+function getParsedLpTokens() {
+  return $("cfg-lp")
+    .value.split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter((t) => t && VALID_LP_STEPS.has(t));
+}
+
+function renderLpOrderUI() {
+  const list = $("lp-order-list");
+  if (!list) return;
+  const tokens = getParsedLpTokens();
+
+  list.replaceChildren();
+  tokens.forEach((tok, idx) => {
+    const pill = document.createElement("span");
+    pill.className = "lp-step-pill";
+
+    const num = document.createElement("span");
+    num.className = "lp-step-num";
+    num.textContent = `${idx + 1}.`;
+
+    const txt = document.createElement("span");
+    txt.textContent = LP_LABELS[tok] || tok;
+
+    pill.append(num, txt);
+
+    if (tokens.length > 1) {
+      const leftBtn = document.createElement("button");
+      leftBtn.type = "button";
+      leftBtn.className = "lp-move-btn";
+      leftBtn.dataset.index = String(idx);
+      leftBtn.dataset.dir = "-1";
+      leftBtn.setAttribute("aria-label", `Move ${tok} earlier`);
+      leftBtn.textContent = "<";
+      leftBtn.disabled = idx === 0;
+
+      const rightBtn = document.createElement("button");
+      rightBtn.type = "button";
+      rightBtn.className = "lp-move-btn";
+      rightBtn.dataset.index = String(idx);
+      rightBtn.dataset.dir = "1";
+      rightBtn.setAttribute("aria-label", `Move ${tok} later`);
+      rightBtn.textContent = ">";
+      rightBtn.disabled = idx === tokens.length - 1;
+
+      pill.append(leftBtn, rightBtn);
+    }
+
+    list.appendChild(pill);
+  });
+}
+
+if ($("lp-order-list")) {
+  $("lp-order-list").addEventListener("click", (e) => {
+    const btn = e.target.closest(".lp-move-btn");
+    if (!btn || btn.disabled) return;
+    const idx = Number(btn.dataset.index);
+    const dir = Number(btn.dataset.dir);
+    const nextIdx = idx + dir;
+    const tokens = getParsedLpTokens();
+    if (!Number.isInteger(idx) || nextIdx < 0 || nextIdx >= tokens.length) return;
+    [tokens[idx], tokens[nextIdx]] = [tokens[nextIdx], tokens[idx]];
+    $("cfg-lp").value = tokens.join(",");
+    renderLpOrderUI();
+    onProfileChanged();
+  });
+}
+
+document.querySelectorAll(".lp-preset-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    $("cfg-lp").value = btn.dataset.lp || "native_if_original,native,english,original";
+    if (btn.dataset.uoa !== undefined) {
+      $("cfg-uoa").checked = btn.dataset.uoa === "1";
+    }
+    renderLpOrderUI();
+    onProfileChanged();
+  });
+});
+
+$("cfg-lp").addEventListener("input", renderLpOrderUI);
+
+document.querySelectorAll(".quick-pill:not(.lp-preset-btn)").forEach((btn) => {
   btn.addEventListener("click", () => {
     selectPreviewTitle({
       id: btn.dataset.id,
@@ -578,13 +802,11 @@ document.querySelectorAll(".quick-pill").forEach((btn) => {
 });
 
 $("btn-clear-title").addEventListener("click", () => {
+  previewRequestSeq += 1;
   selectedTitle = null;
-  const realImg = $("preview-real-img");
-  if (realImg.dataset.objUrl) URL.revokeObjectURL(realImg.dataset.objUrl);
-  realImg.hidden = true;
-  realImg.src = "";
-  realImg.dataset.rendered = "false";
+  clearLiveImages();
   $("preview-logo").textContent = "UNIFIED TITLE";
+  $("search-results").hidden = true;
   $("btn-clear-title").hidden = true;
   updateLocalOverlayPreview();
 });
@@ -663,6 +885,7 @@ $("btn-import").addEventListener("click", () => {
     if (parsed.uoa !== undefined) $("cfg-uoa").checked = parsed.uoa === "1" || parsed.uoa === true;
     if (parsed.rdm !== undefined) $("cfg-rdm").checked = parsed.rdm === "1" || parsed.rdm === true;
     if (parsed._sm !== undefined) $("cfg-lsm").checked = parsed._sm !== "hidden";
+    renderLpOrderUI();
     onProfileChanged();
     validateFormInputs();
     $("setup-feedback").textContent = "Imported non-secret profile settings.";
@@ -678,6 +901,7 @@ if (headerEl && typeof ResizeObserver !== "undefined") {
 }
 window.addEventListener("resize", syncScrollOffset, { passive: true });
 syncScrollOffset();
+renderLpOrderUI();
 updateLocalOverlayPreview();
 loadHealth();
 setupScrollToTop();

@@ -185,9 +185,24 @@
                 </div>
               </div>
 
-              <div class="field">
-                <label for="cfg-lp">Logo Language Priority (lp)</label>
+              <div class="field field-wide">
+                <label for="cfg-lp">Logo &amp; Artwork Preference Order (lp)</label>
                 <input id="cfg-lp" type="text" value="native_if_original,native,english,original" spellcheck="false" />
+                <div class="lp-presets" role="group" aria-label="Preference order presets">
+                  <button type="button" class="quick-pill lp-preset-btn" data-lp="native_if_original,native,english,original" data-uoa="0">
+                    Poster + Native/English Logo (Preferred)
+                  </button>
+                  <button type="button" class="quick-pill lp-preset-btn" data-lp="english,native_if_original,native,original" data-uoa="0">
+                    English Logo First
+                  </button>
+                  <button type="button" class="quick-pill lp-preset-btn" data-lp="original,native,english,neutral" data-uoa="0">
+                    Original Language First
+                  </button>
+                  <button type="button" class="quick-pill lp-preset-btn" data-lp="art" data-uoa="0">
+                    Base Artwork Only (No Logo)
+                  </button>
+                </div>
+                <div id="lp-order-list" class="lp-order-list" aria-label="Interactive logo language order"></div>
               </div>
 
               <div class="field">
@@ -413,6 +428,15 @@
             <button type="button" class="btn shape-tab" data-shape="thumbnail" aria-pressed="false">Episode</button>
           </div>
 
+          <div id="overlay-mode-bar" class="overlay-tabs" role="group" aria-label="Logo overlay preview preference">
+            <button type="button" class="btn overlay-tab" data-overlay-mode="with-logo" aria-pressed="true">
+              Poster + Logo (Preferred)
+            </button>
+            <button type="button" class="btn overlay-tab" data-overlay-mode="base-only" aria-pressed="false">
+              Without Logo (Base)
+            </button>
+          </div>
+
           <div class="preview-options-row">
             <label class="checkbox-row" for="toggle-safe">
               <input id="toggle-safe" type="checkbox" />
@@ -425,6 +449,8 @@
             <div class="preview-slot">
               <div id="preview-canvas" class="canvas-frame">
                 <img id="preview-real-img" class="preview-real-img" alt="" hidden />
+                <div id="preview-scrim" class="preview-scrim" hidden aria-hidden="true"></div>
+                <img id="preview-real-logo" class="preview-real-logo" alt="" hidden />
                 <div class="preview-subject-box" aria-hidden="true"></div>
                 <div id="preview-badge" class="preview-badge">8.7</div>
                 <div id="preview-logo" class="preview-logo soft-shadow">UNIFIED TITLE</div>
