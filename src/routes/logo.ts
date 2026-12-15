@@ -78,7 +78,10 @@ export async function handleLogoRequest(
 
   const normalizedOutFormat = profile.format === "image/png" ? "image/png" : "image/webp";
   const effectiveProfile = { ...profile, format: normalizedOutFormat } as const;
-  const freshness = getFreshnessPolicy("logo");
+  const currentYear = new Date().getUTCFullYear();
+  const isRecentOrUpcoming =
+    identity.releaseYear === undefined || identity.releaseYear >= currentYear;
+  const freshness = getFreshnessPolicy("logo", { isRecentOrUpcoming });
   const isTenantScoped = Boolean(deps.tenantScope);
   const visibility = isTenantScoped ? "private" : "public";
   const isHead = request.method === "HEAD";
@@ -152,7 +155,12 @@ export async function handleLogoRequest(
     });
 
     if (logoChoice.action !== "apply_logo" || !logoChoice.selectedLogo) {
-      return { ok: false as const, status: 404, error: "logo_unavailable", cacheControl: "public, max-age=300" };
+      return {
+        ok: false as const,
+        status: 404,
+        error: "logo_unavailable",
+        cacheControl: "public, max-age=60, stale-while-revalidate=60",
+      };
     }
 
     const logoUrl = validateExternalHttpsUrl(logoChoice.selectedLogo.url);

@@ -35,6 +35,7 @@ export function handleHealthRequest(ctx: HealthContext): Response {
     headers: {
       "content-type": "application/json; charset=utf-8",
       "cache-control": "private, no-store",
+      "access-control-allow-origin": "*",
       "x-content-type-options": "nosniff",
     },
   });

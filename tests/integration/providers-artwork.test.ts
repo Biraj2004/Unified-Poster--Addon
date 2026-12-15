@@ -192,6 +192,6 @@ describe("Stage 3 provider adapters, artwork ranking, and fallback", () => {
     });
     expect(safe.type).toBe("redirect");
     expect(safe.status).toBe(302);
-    expect(safe.cacheControl).toBe("public, max-age=3600");
+    expect(safe.cacheControl).toBe("public, max-age=300, stale-while-revalidate=300");
   });
 });

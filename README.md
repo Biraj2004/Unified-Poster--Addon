@@ -8,7 +8,7 @@ UnifiedPoster is an independent, Cloudflare-native artwork, transparent title-lo
 2. **Anime parity** — verified season/cour resolution, TVDB/native artwork preferences, and verified episode canon/filler badges without altering playback IDs or episode numbering.
 3. **Cloudflare Free efficiency** — single Worker with Workers Caching entrypoint (`ArtworkCacheTier`), zero-copy R2 persistence streaming, `Cache API` edge layer, and conservative project-level quota admission (`10,000` req/day, `3,000` Images transforms/month, `2 GB` R2 default / `3 GB` ceiling).
 4. **Collision-safe logo engine** — `native_if_original,native,english,original` language priority, optical/box fitting, visible-bounds anchoring, subject-safe clamping, contrast scrims, and standalone alpha-preserving `/logo` output.
-5. **Security & tenant isolation** — stateless AES-256-GCM sealed `up1.` tokens, HMAC-SHA-256 query signing, SSRF allowlisting (`TRUSTED_ARTWORK_HOSTS`, `redirect: "manual"`), per-API-key TVDB token caches, and strict CSP (`public/_headers`).
+5. **Security & tenant isolation** — stateless AES-256-GCM sealed `up1.` tokens, HMAC-SHA-256 query signing, SSRF allowlisting (`TRUSTED_ARTWORK_HOSTS`, `redirect: "manual"`), per-API-key TVDB token caches, and strict CSP (`docs/_headers`).
 
 ## Quick Start
 
@@ -29,22 +29,24 @@ copy .dev.vars.example .dev.vars
 npm run dev
 ```
 
-## Documentation
+Static site deployment on **GitHub Pages**: publish directly from the `/docs` directory (`docs/index.html`, `docs/.nojekyll`, zero build step). Cloudflare Worker deployments serve the same `/docs` assets via `cloudflare.config.ts`.
 
-- [Architecture](docs/ARCHITECTURE.md)
-- [HTTP API & Templates](docs/API.md)
-- [Configuration & Posters+ Mapping](docs/CONFIGURATION.md)
-- [Anime Parity](docs/ANIME-PARITY.md)
-- [Logo Engine](docs/LOGO-ENGINE.md)
-- [Cache Design & Quota Protection](docs/CACHE-DESIGN.md)
-- [Compatibility Report](docs/COMPATIBILITY-REPORT.md)
-- [Benchmark Report](docs/BENCHMARK-REPORT.md)
-- [Security Review](docs/SECURITY-REVIEW.md)
-- [Known Limitations](docs/KNOWN-LIMITATIONS.md)
-- [Local Testing](docs/LOCAL-TESTING.md)
-- [Deployment](docs/DEPLOYMENT.md)
-- [Rollback](docs/ROLLBACK.md)
-- [Handoff](docs/HANDOFF.md)
+## Guides
+
+- [Architecture](guides/ARCHITECTURE.md)
+- [HTTP API & Templates](guides/API.md)
+- [Configuration & Posters+ Mapping](guides/CONFIGURATION.md)
+- [Anime Parity](guides/ANIME-PARITY.md)
+- [Logo Engine](guides/LOGO-ENGINE.md)
+- [Cache Design & Quota Protection](guides/CACHE-DESIGN.md)
+- [Compatibility Report](guides/COMPATIBILITY-REPORT.md)
+- [Benchmark Report](guides/BENCHMARK-REPORT.md)
+- [Security Review](guides/SECURITY-REVIEW.md)
+- [Known Limitations](guides/KNOWN-LIMITATIONS.md)
+- [Local Testing](guides/LOCAL-TESTING.md)
+- [Deployment](guides/DEPLOYMENT.md)
+- [Rollback](guides/ROLLBACK.md)
+- [Handoff](guides/HANDOFF.md)
 
 ## License
 

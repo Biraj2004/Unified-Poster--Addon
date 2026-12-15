@@ -23,7 +23,7 @@ export function selectSafeFallback(options: {
         type: "redirect",
         location: parsed.href,
         status: 302,
-        cacheControl: options.permanent ? "public, max-age=3600" : "private, no-store",
+        cacheControl: options.permanent ? "public, max-age=300, stale-while-revalidate=300" : "private, no-store",
         reason: options.reason,
       };
     }
@@ -32,7 +32,7 @@ export function selectSafeFallback(options: {
   return {
     type: "error",
     status: options.permanent ? 404 : 503,
-    cacheControl: options.permanent ? "public, max-age=300" : "private, no-store",
+    cacheControl: options.permanent ? "public, max-age=60, stale-while-revalidate=60" : "private, no-store",
     reason: options.reason,
   };
 }

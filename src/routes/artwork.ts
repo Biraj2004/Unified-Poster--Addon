@@ -141,8 +141,12 @@ export async function handleArtworkRequest(
     return fallbackOnFailure(true, "ambiguous_identity");
   }
 
+  const currentYear = new Date().getUTCFullYear();
+  const isRecentOrUpcoming =
+    identity.releaseYear === undefined || identity.releaseYear >= currentYear;
   const freshness = getFreshnessPolicy(profile.shape, {
     hasDynamicRating: profile.portraitShowRating || (profile.shape === "landscape" && profile.landscapeShowBadge),
+    isRecentOrUpcoming,
   });
   const isTenantScoped = Boolean(deps.tenantScope);
   const visibility = isTenantScoped ? "private" : "public";

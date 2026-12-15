@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#145c54" />
+    <title>UnifiedPoster — Configuration &amp; Preview</title>
+    <link rel="stylesheet" href="./styles/app.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#config-heading">Skip to configuration</a>
+
+    <header class="topbar" id="top">
+      <div class="topbar-inner">
+        <div class="brand">
+          <div class="brand-title-row">
+            <h1>UnifiedPoster</h1>
+            <span class="version-chip">v0.1.0</span>
+          </div>
+          <p>Cloudflare-native movie, television, and anime artwork service</p>
+        </div>
+
+        <nav class="topbar-actions" aria-label="Quick navigation and external links">
+          <a class="nav-link" href="#config-heading">Config</a>
+          <a class="nav-link" href="#preview-heading">Preview</a>
+          <a
+            class="nav-link external"
+            href="https://github.com/Biraj2004/UNI-Metadata-Sync"
+            target="_blank"
+            rel="noopener noreferrer"
+            >UnifiedMeta</a
+          >
+          <a
+            class="nav-link external"
+            href="https://github.com/UmbraProjects/PostersPlus/blob/dev/URL_REFERENCE.md"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Posters+ Ref</a
+          >
+          <div id="health-status" class="status-pill" aria-live="polite">Checking worker...</div>
+        </nav>
+      </div>
+    </header>
+
+    <div class="page-shell">
+      <main class="container">
+        <section class="panel" id="section-config" aria-labelledby="config-heading">
+          <div class="section-head">
+            <h2 id="config-heading">Profile Configuration</h2>
+            <span class="subtle-meta">Zero browser storage · Zero telemetry</span>
+          </div>
+
+          <div class="notice">
+            Provider keys entered below are sealed into an AES-256-GCM <code>up1.</code> path token via
+            <code>POST /api/setup</code> on your Worker origin and are never written to browser storage or non-secret exports.
+          </div>
+
+          <form id="config-form" autocomplete="off" novalidate>
+            <div class="field-grid">
+              <div class="field field-wide">
+                <label for="cfg-worker-url">Worker Base URL (required when hosted on GitHub Pages)</label>
+                <input
+                  id="cfg-worker-url"
+                  type="url"
+                  inputmode="url"
+                  placeholder="https://unifiedposter.your-subdomain.workers.dev"
+                />
+                <span class="field-hint">Leave blank on Worker host to use the current origin automatically.</span>
+              </div>
+              <div class="field">
+                <label for="cfg-psa">Anime Poster Source (psa)</label>
+                <select id="cfg-psa">
+                  <option value="tvdb" selected>TVDB (Baseline)</option>
+                  <option value="tmdb">TMDB</option>
+                  <option value="fanart">Fanart.tv</option>
+                  <option value="native">Native (Kitsu / AniList)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cfg-apa">Anime Provider Source (apa)</label>
+                <select id="cfg-apa">
+                  <option value="tvdb" selected>TVDB (Baseline)</option>
+                  <option value="tmdb">TMDB</option>
+                  <option value="fanart">Fanart.tv</option>
+                  <option value="native">Native</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cfg-preset">Dimension Preset</label>
+                <select id="cfg-preset">
+                  <option value="compact">Compact (300x450 / 320x180)</option>
+                  <option value="standard" selected>Standard (500x750 / 640x360)</option>
+                  <option value="large">Large (600x900 / 960x540)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cfg-fmt">Output Format</label>
+                <select id="cfg-fmt">
+                  <option value="webp" selected>WebP (Recommended)</option>
+                  <option value="jpeg">JPEG</option>
+                  <option value="png">PNG</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cfg-lp">Logo Language Priority (lp)</label>
+                <input
+                  id="cfg-lp"
+                  type="text"
+                  value="native_if_original,native,english,original"
+                  spellcheck="false"
+                />
+              </div>
+              <div class="field">
+                <label for="cfg-ol">Preferred Language (ol)</label>
+                <input id="cfg-ol" type="text" value="en" maxlength="10" spellcheck="false" />
+              </div>
+            </div>
+
+            <h3>Ratings &amp; Layout</h3>
+            <div class="field-grid">
+              <div class="field">
+                <label for="cfg-mw">Movie Rating Weights (mw)</label>
+                <input id="cfg-mw" type="text" value="lb:.99,tk:.01" spellcheck="false" />
+              </div>
+              <div class="field">
+                <label for="cfg-tw">TV Rating Weights (tw)</label>
+                <input id="cfg-tw" type="text" value="tk:.8,rt:.2" spellcheck="false" />
+              </div>
+              <div class="field">
+                <label for="cfg-lfit">Logo Fitting (lfit)</label>
+                <select id="cfg-lfit">
+                  <option value="optical" selected>Optical Ink Fitting</option>
+                  <option value="box">Bounding Box</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cfg-lsh">Logo Shadow (lsh)</label>
+                <select id="cfg-lsh">
+                  <option value="soft" selected>Soft Scrim</option>
+                  <option value="strong">Strong Scrim</option>
+                  <option value="off">Off</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="toggle-grid">
+              <label class="checkbox-row" for="cfg-uoa">
+                <input id="cfg-uoa" type="checkbox" checked />
+                <span>Prefer Original Art (uoa=1)</span>
+              </label>
+              <label class="checkbox-row" for="cfg-rdm">
+                <input id="cfg-rdm" type="checkbox" />
+                <span>Show Rating on Portrait</span>
+              </label>
+              <label class="checkbox-row" for="cfg-lsm">
+                <input id="cfg-lsm" type="checkbox" checked />
+                <span>Show Landscape Badge (_sm=sash)</span>
+              </label>
+            </div>
+
+            <details id="advanced-settings">
+              <summary>Advanced Logo Geometry &amp; Optional Provider Keys</summary>
+              <div class="field-grid details-grid">
+                <div class="field">
+                  <label for="cfg-lmwr">Max Logo Width Ratio (lmwr)</label>
+                  <input id="cfg-lmwr" type="number" step="0.01" min="0.25" max="0.95" value="0.76" />
+                </div>
+                <div class="field">
+                  <label for="cfg-lmhr">Max Logo Height Ratio (lmhr)</label>
+                  <input id="cfg-lmhr" type="number" step="0.01" min="0.08" max="0.45" value="0.22" />
+                </div>
+                <div class="field">
+                  <label for="cfg-lbr">Logo Bottom Margin Ratio (lbr)</label>
+                  <input id="cfg-lbr" type="number" step="0.01" min="0.02" max="0.25" value="0.07" />
+                </div>
+                <div class="field">
+                  <label for="cfg-bp">Landscape Badge Corner (bp)</label>
+                  <select id="cfg-bp">
+                    <option value="top_left" selected>Top Left</option>
+                    <option value="top_right">Top Right</option>
+                    <option value="bottom_left">Bottom Left</option>
+                    <option value="bottom_right">Bottom Right</option>
+                    <option value="hidden">Hidden</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="key-tmdb">TMDB API Key (optional)</label>
+                  <input id="key-tmdb" type="password" autocomplete="off" />
+                </div>
+                <div class="field">
+                  <label for="key-tvdb">TVDB API Key (optional)</label>
+                  <input id="key-tvdb" type="password" autocomplete="off" />
+                </div>
+                <div class="field">
+                  <label for="key-mdblist">MDBList API Key (optional)</label>
+                  <input id="key-mdblist" type="password" autocomplete="off" />
+                </div>
+                <div class="field">
+                  <label for="key-fanart">Fanart.tv Key (optional)</label>
+                  <input id="key-fanart" type="password" autocomplete="off" />
+                </div>
+              </div>
+            </details>
+
+            <div class="btn-row">
+              <button type="button" id="btn-generate" class="btn primary">Generate Integration URLs</button>
+              <button type="button" id="btn-export" class="btn">Export Non-Secret JSON</button>
+              <button type="button" id="btn-import" class="btn">Import Config JSON</button>
+            </div>
+            <div id="setup-feedback" class="feedback-line muted-note" aria-live="polite"></div>
+          </form>
+
+          <div id="templates-box" class="template-list" hidden>
+            <div class="template-item">
+              <label for="tpl-unifiedmeta">UnifiedMeta Template</label>
+              <div class="copy-row">
+                <input id="tpl-unifiedmeta" type="text" readonly />
+                <button type="button" class="btn copy-btn" data-copy-target="tpl-unifiedmeta">Copy</button>
+              </div>
+            </div>
+            <div class="template-item">
+              <label for="tpl-aiometadata">AIOMetadata / Nuvio Template</label>
+              <div class="copy-row">
+                <input id="tpl-aiometadata" type="text" readonly />
+                <button type="button" class="btn copy-btn" data-copy-target="tpl-aiometadata">Copy</button>
+              </div>
+            </div>
+            <div class="template-item">
+              <label for="tpl-logo">Standalone Logo Template</label>
+              <div class="copy-row">
+                <input id="tpl-logo" type="text" readonly />
+                <button type="button" class="btn copy-btn" data-copy-target="tpl-logo">Copy</button>
+              </div>
+            </div>
+            <div class="template-item">
+              <label for="tpl-thumbnail">Episode Thumbnail Template</label>
+              <div class="copy-row">
+                <input id="tpl-thumbnail" type="text" readonly />
+                <button type="button" class="btn copy-btn" data-copy-target="tpl-thumbnail">Copy</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <aside class="panel preview-panel" id="section-preview" aria-labelledby="preview-heading">
+          <h2 id="preview-heading">Layout &amp; Safe-Region Preview</h2>
+          <p class="muted-note">
+            Approximate local CSS composition preview (zero Cloudflare Images transformations consumed).
+          </p>
+
+          <div class="tabs" role="group" aria-label="Preview Shape">
+            <button type="button" class="btn shape-tab" data-shape="poster" aria-pressed="true">Portrait</button>
+            <button type="button" class="btn shape-tab" data-shape="landscape" aria-pressed="false">Landscape</button>
+            <button type="button" class="btn shape-tab" data-shape="logo" aria-pressed="false">Logo</button>
+            <button type="button" class="btn shape-tab" data-shape="thumbnail" aria-pressed="false">Episode</button>
+          </div>
+
+          <label class="checkbox-row" for="toggle-safe">
+            <input id="toggle-safe" type="checkbox" />
+            <span>Show Subject Safe Zone &amp; Logo Bounds</span>
+          </label>
+
+          <div class="preview-stage">
+            <div class="preview-slot">
+              <div id="preview-canvas" class="canvas-frame">
+                <div class="preview-subject-box" aria-hidden="true"></div>
+                <div id="preview-badge" class="preview-badge">8.7</div>
+                <div id="preview-logo" class="preview-logo soft-shadow">UNIFIED TITLE</div>
+              </div>
+            </div>
+            <div id="preview-meta" class="muted-note preview-meta">Local CSS approximation · poster · standard · WEBP</div>
+          </div>
+        </aside>
+      </main>
+
+      <footer class="site-footer">
+        <div class="footer-inner">
+          <span>UnifiedPoster · GNU AGPL-3.0-or-later</span>
+          <div class="footer-links">
+            <a href="https://impeccable.style/" target="_blank" rel="noopener noreferrer">Design Reference</a>
+            <a href="https://developers.cloudflare.com/workers/platform/limits/" target="_blank" rel="noopener noreferrer">Cloudflare Free Limits</a>
+            <a href="https://github.com/NuvioMedia/NuvioMobile" target="_blank" rel="noopener noreferrer">Nuvio Client</a>
+          </div>
+        </div>
+      </footer>
+    </div>
+
+    <button
+      type="button"
+      id="btn-scroll-top"
+      class="scroll-top-btn"
+      aria-label="Scroll back to top"
+      hidden
+    >
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="18 15 12 9 6 15"></polyline>
+      </svg>
+    </button>
+
+    <script type="module" src="./scripts/app.js"></script>
+  </body>
+</html>

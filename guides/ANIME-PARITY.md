@@ -22,4 +22,4 @@ Anime is treated as a first-class content model (`src/identity/`), never collaps
 
 ## Built-in Verified Crosswalk (`src/identity/mappings.ts`)
 
-`DEFAULT_ANIME_CROSSWALK` provides zero-bundle-bloat curated records for core regression franchises (Tomodachi Game, Bleach S1 / TYBW Part 1 & Part 2, Black Clover, One Piece + Strong World + 3D2Y, Demon Slayer Mugen Train / S2 / S3, Jujutsu Kaisen & JJK 0, Fullmetal Alchemist 2003 & Brotherhood), wired directly into `/poster`, `/artwork`, `/logo`, and `/thumbnail`. External multi-megabyte community lists lacking clear root licenses remain excluded from redistribution (`docs/RESEARCH.md`).
+`DEFAULT_ANIME_CROSSWALK` provides zero-bundle-bloat curated records for core regression franchises (Tomodachi Game, Bleach S1 / TYBW Part 1 & Part 2, Black Clover, One Piece + Strong World + 3D2Y, Demon Slayer Mugen Train / S2 / S3, Jujutsu Kaisen & JJK 0, Fullmetal Alchemist 2003 & Brotherhood), wired directly into `/poster`, `/artwork`, `/logo`, and `/thumbnail`. External multi-megabyte community lists lacking clear root licenses remain excluded from redistribution (`guides/RESEARCH.md`).

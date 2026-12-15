@@ -7,5 +7,6 @@ env.X_LOCAL_EXPLORER = "false";
 env.X_LOCAL_OBSERVABILITY = "false";
 
 export default defineConfig({
+  publicDir: "docs",
   plugins: [cloudflare()],
 });

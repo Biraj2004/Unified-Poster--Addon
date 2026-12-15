@@ -10,7 +10,7 @@ vi.mock("cloudflare:workers", () => ({
 import workerEntrypoint from "../../src/index.ts";
 import { routeRequest } from "../../src/app.ts";
 import { handleArtworkRequest } from "../../src/routes/artwork.ts";
-import { shouldSkipRegeneration } from "../../src/cache/refresh.ts";
+import { shouldSkipRegeneration, getFreshnessPolicy } from "../../src/cache/refresh.ts";
 import { validateMappingCandidate } from "../../src/identity/validate.ts";
 import { resolveBaseIdentity } from "../../src/identity/resolve.ts";
 import { normalizeLogoPriority, normalizeShape } from "../../src/config/normalize.ts";
@@ -106,7 +106,11 @@ describe("Stage 11 independent audit fixes", () => {
     expect(body.error).toBe("logo_unavailable");
   });
 
-  it("preserves rated poster R2 hits on L1 misses and skips year waiver when parent ID mismatches", () => {
+  it("preserves rated poster R2 hits on L1 misses, shortens upcoming-release TTL, and skips year waiver when parent ID mismatches", () => {
+    const upcoming = getFreshnessPolicy("poster", { isRecentOrUpcoming: true });
+    expect(upcoming.edgeMaxAgeSec).toBe(3_600);
+    expect(upcoming.r2MaxAgeMs).toBe(12 * 3_600_000);
+
     expect(
       shouldSkipRegeneration(
         { createdAtMs: Date.now(), visibleRating: "8.4", sourceFingerprint: "https://img.example/a.jpg" },

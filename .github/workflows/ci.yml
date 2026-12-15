@@ -33,7 +33,7 @@ jobs:
             echo "Forbidden private file tracked in Git"
             exit 1
           fi
-          ! grep -rnE '(up1\.[A-Za-z0-9_-]{30,}|BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|TMDB_API_KEY=[A-Za-z0-9]{16,})' src tests docs public
+          ! grep -rnE '(up1\.[A-Za-z0-9_-]{30,}|BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|TMDB_API_KEY=[A-Za-z0-9]{16,})' src tests guides docs
 
       - name: Typecheck
         run: npm run typecheck

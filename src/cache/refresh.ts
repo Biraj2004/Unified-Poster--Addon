@@ -8,13 +8,25 @@ export interface FreshnessPolicy {
 
 export function getFreshnessPolicy(
   shape: ArtworkShape,
-  options: { readonly hasDynamicRating?: boolean; readonly isOngoing?: boolean } = {},
+  options: {
+    readonly hasDynamicRating?: boolean;
+    readonly isOngoing?: boolean;
+    readonly isRecentOrUpcoming?: boolean;
+  } = {},
 ): FreshnessPolicy {
   if (shape === "logo") {
     return {
-      edgeMaxAgeSec: 604_800, // 7 days
+      edgeMaxAgeSec: options.isRecentOrUpcoming ? 86_400 : 604_800, // 1d upcoming vs 7d stable
       staleWhileRevalidateSec: 2_592_000,
-      r2MaxAgeMs: 30 * 86_400_000,
+      r2MaxAgeMs: (options.isRecentOrUpcoming ? 3 : 30) * 86_400_000,
+    };
+  }
+  if (options.isRecentOrUpcoming) {
+    // Keep upcoming/current-year releases responsive so new key art & release-day posters arrive promptly.
+    return {
+      edgeMaxAgeSec: 3_600, // 1 hour
+      staleWhileRevalidateSec: 21_600, // 6 hours
+      r2MaxAgeMs: 12 * 3_600_000, // 12 hours
     };
   }
   if (options.isOngoing || options.hasDynamicRating) {

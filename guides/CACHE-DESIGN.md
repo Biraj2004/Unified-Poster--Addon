@@ -26,7 +26,13 @@ GET/HEAD request
 - **No LKG Poisoning:** `writeLkg` is enabled **only** when `env.IMAGES` actually produced a validated output AND `simplifyOverlays` degradation is not active. `HEAD` requests never write into `caches.default`. Thumbnails skip duplicate LKG writes because verified episode `stillUrl` redirects are zero-cost.
 - **No Secret Leakage:** API keys, raw `up1.` strings, and `sig` parameters are excluded from keys, response headers, and `Cache-Control: public` storage (`tenantScope` sets `Cache-Control: private` and bypasses shared CDN caches).
 
-## Quota Accounting (`src/resources/`)
+## Quota Accounting & Freshness Windows (`src/resources/`, `src/cache/refresh.ts`)
+
+### Freshness Tiers (Zero Delay for Upcoming Releases)
+- **Upcoming / Current-Year / Unresolved Release Year (`isRecentOrUpcoming`):** `1 h` edge cache (`3,600 s`), `6 h` SWR, `12 h` R2 refresh — ensures newly dropping posters/ratings (e.g., an upcoming film release window) propagate automatically without waiting 30 days.
+- **Ongoing Series & Rated Artwork:** `6 h` edge (`21,600 s`), `24 h` SWR, `3 d` R2 refresh.
+- **Catalog / Archive Releases:** `24 h` edge (`86,400 s`), `7 d` SWR, `30 d` R2 retention.
+- **Negative / Missing Artwork:** `404` cached `60 s`; allowlisted `fb` `302` cached `300 s`. Never stalls Stremio/Nuvio catalog or episode JSON responses.
 
 | Threshold | Tier Name | Behavior |
 |---|---|---|

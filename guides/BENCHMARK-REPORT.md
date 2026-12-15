@@ -10,28 +10,28 @@
 
 ## 1. Bundle & Resource Footprint
 
-- **Worker bundle:** `132,986 bytes` (`129.87 KiB`, `32.61 KiB` gzip) — `0.2%` of Cloudflare Workers Free `64 MiB` limit.
-- **Static assets:** 3 files (`index.html`, `styles/app.css`, `scripts/app.js`, plus `_headers`).
+- **Worker bundle (post-Stage 12):** `159,492 bytes` (`155.75 KiB`, `37.63 kB` gzip; dry-run upload `36.55 KiB` gzip) — `0.23%` of Cloudflare Workers Free `64 MiB` limit.
+- **Static assets (`docs/`, served by both Cloudflare Workers Static Assets & GitHub Pages):** `index.html`, `styles/app.css`, `scripts/app.js`, `_headers`, `.nojekyll`.
 
-## 2. Local `workerd` Rendering Latency (Uncached `env.IMAGES`)
+## 2. Local `workerd` Rendering Latency (Uncached `env.IMAGES`, Measured 2026-12-15T20:42:56Z)
 
 | Shape & Preset | Runs | Success Rate | Output Dimensions | Est. Transforms | p50 Latency | p95 Latency |
 |---|---:|---:|---|---:|---:|---:|
-| Portrait Compact (`webp`) | 5 | 100% | `300x450` | 4 | `41.99 ms` | `206.42 ms` (cold init) |
-| Portrait Standard (`webp`) | 5 | 100% | `500x750` | 4 | `68.19 ms` | `77.61 ms` |
-| Landscape Compact (`webp`) | 5 | 100% | `320x180` | 4 | `29.20 ms` | `30.78 ms` |
-| Landscape Standard (`webp`) | 5 | 100% | `640x360` | 4 | `45.14 ms` | `46.22 ms` |
-| Standalone Logo (`png`) | 5 | 100% | `160x64` | 1 | `15.06 ms` | `15.86 ms` |
-| Standalone Logo (`webp`) | 5 | 100% | `160x64` | 1 | `17.55 ms` | `18.27 ms` |
+| Portrait Compact (`webp`) | 5 | 100% | `300x450` | 4 | `42.07 ms` | `240.73 ms` (cold init) |
+| Portrait Standard (`webp`) | 5 | 100% | `500x750` | 4 | `68.45 ms` | `69.43 ms` |
+| Landscape Compact (`webp`) | 5 | 100% | `320x180` | 4 | `28.80 ms` | `29.72 ms` |
+| Landscape Standard (`webp`) | 5 | 100% | `640x360` | 4 | `50.69 ms` | `57.50 ms` |
+| Standalone Logo (`png`) | 5 | 100% | `160x64` | 1 | `17.18 ms` | `20.68 ms` |
+| Standalone Logo (`webp`) | 5 | 100% | `160x64` | 1 | `16.96 ms` | `18.80 ms` |
 
 ## 3. Local Concurrent Catalog Bursts (`portrait_compact_webp`)
 
 | Batch Size | Success Count | Wall Time | p50 Latency | p95 Latency |
 |---:|---:|---:|---:|---:|
-| 1 | 1 / 1 | `39.51 ms` | `39.43 ms` | `39.43 ms` |
-| 6 | 6 / 6 | `126.67 ms` | `108.78 ms` | `125.46 ms` |
-| 12 | 12 / 12 | `230.11 ms` | `205.32 ms` | `228.51 ms` |
-| 24 | 24 / 24 | `440.75 ms` | `424.49 ms` | `434.38 ms` |
+| 1 | 1 / 1 | `40.00 ms` | `39.92 ms` | `39.92 ms` |
+| 6 | 6 / 6 | `120.94 ms` | `110.47 ms` | `120.50 ms` |
+| 12 | 12 / 12 | `218.16 ms` | `206.20 ms` | `216.78 ms` |
+| 24 | 24 / 24 | `387.87 ms` | `373.57 ms` | `385.17 ms` |
 
 ## 4. Reference Comparison Baselines (From UnifiedMeta `0.6.0`)
 

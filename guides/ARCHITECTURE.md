@@ -56,4 +56,4 @@ flowchart TD
 
 ## 4. Separation from UnifiedMeta
 
-UnifiedPoster acts purely as a specialized artwork/logo/thumbnail service. It **never** alters playback IDs, renumbers episodes, or blocks UnifiedMeta JSON catalog/metadata responses. Integration with UnifiedMeta remains opt-in via signed URL templates (`docs/HANDOFF.md` proposal after standalone verification).
+UnifiedPoster acts purely as a specialized artwork/logo/thumbnail service. It **never** alters playback IDs, renumbers episodes, or blocks UnifiedMeta JSON catalog/metadata responses. Integration with UnifiedMeta remains opt-in via signed URL templates (`guides/HANDOFF.md` proposal after standalone verification).
