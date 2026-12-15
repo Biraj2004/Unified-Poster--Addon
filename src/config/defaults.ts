@@ -1,6 +1,6 @@
 export const APP_NAME = "UnifiedPoster";
 export const APP_VERSION = "0.1.0";
-export const RENDERER_COMPAT_VERSION = "r1";
+export const RENDERER_COMPAT_VERSION = "r2";
 
 export type ArtworkShape = "poster" | "landscape" | "thumbnail" | "logo";
 export type PresetTier = "compact" | "standard" | "large";

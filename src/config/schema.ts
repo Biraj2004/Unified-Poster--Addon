@@ -56,7 +56,7 @@ export const DEFAULT_RENDER_PROFILE: RenderProfile = {
   landscapeBadgePos: "top_left",
   animePosterSource: "tvdb",
   animeProviderSource: "tvdb",
-  useOriginalArt: true,
+  useOriginalArt: false,
   outputLanguage: "en",
 };
 

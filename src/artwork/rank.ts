@@ -79,9 +79,14 @@ function languageAndTextScore(
   const origLang = identity.originalLanguage;
   const candLang = candidate.language?.toLowerCase() ?? null;
 
-  // For original-art mode, preserve native original-language posters (e.g. Bengali/Korean/Japanese)
-  // rather than forcing English over regional releases.
-  if (profile.useOriginalArt) {
+  // For original-art mode on portrait posters (or when "art" disables external logos),
+  // preserve native original-language posters (e.g. Bengali/Korean/Japanese) rather than
+  // forcing English or stripping regional releases. Landscape/thumbnail shapes keep
+  // clean textless artwork primary so transparent title logos remain legible.
+  const keepTitledPortrait =
+    profile.shape === "poster" &&
+    (profile.useOriginalArt || profile.logoPriority.includes("art"));
+  if (keepTitledPortrait) {
     if (origLang && candLang === origLang) return 90;
     if (candidate.isTextless || candLang === null) return 75;
     if (candLang === profile.outputLanguage) return 60;
@@ -90,11 +95,15 @@ function languageAndTextScore(
   }
 
   // When textless is preferred for external logo compositing:
-  if (candidate.isTextless || candLang === null) return 100;
+  // Never treat explicitly non-textless art (e.g. Kitsu/AniList key visuals with baked titles)
+  // as textless merely because language is null.
+  if (candidate.isTextless === true || (candidate.isTextless !== false && candLang === null)) {
+    return 100;
+  }
   if (candLang === profile.outputLanguage) return 65;
   if (origLang && candLang === origLang) return 55;
   if (candLang === "en") return 45;
-  return 15;
+  return candidate.isTextless === false ? 30 : 15;
 }
 
 export function scoreArtworkCandidate(
@@ -109,8 +118,11 @@ export function scoreArtworkCandidate(
 
   // 1. Season/cour specificity: exact season artwork strictly outranks generic parent art.
   if (animeScope?.requiresSeasonArtwork || (identity.seasonNumber !== undefined && identity.seasonNumber > 1)) {
-    const targetSeason = identity.externalIds.tvdbSeason ?? identity.seasonNumber;
-    if (candidate.isSeasonSpecific && candidate.seasonNumber === targetSeason) {
+    const targetSeason =
+      candidate.source === "tmdb"
+        ? (identity.externalIds.tmdbSeason ?? identity.seasonNumber)
+        : (identity.externalIds.tvdbSeason ?? identity.seasonNumber);
+    if (candidate.isSeasonSpecific && candidate.seasonNumber !== undefined && candidate.seasonNumber === targetSeason) {
       score += 500;
     } else if (candidate.isSeasonSpecific && (candidate.source === "kitsu" || candidate.source === "anilist")) {
       // Native anime provider artwork is inherently scoped to the exact season/cour/OVA entry.
@@ -118,8 +130,8 @@ export function scoreArtworkCandidate(
     } else if (candidate.seasonNumber !== undefined && candidate.seasonNumber !== targetSeason) {
       return -1;
     }
-  } else if (candidate.isSeasonSpecific) {
-    score += 120;
+  } else if (candidate.isSeasonSpecific && identity.seasonNumber !== undefined) {
+    score += identity.seasonNumber > 1 ? 120 : 15;
   }
 
   // 2. Source preference (never overrides season accuracy above).
@@ -131,15 +143,20 @@ export function scoreArtworkCandidate(
   // 4. Aspect ratio compatibility.
   score += aspectCompatibilityScore(candidate, profile.shape);
 
-  // 5. Community rating & resolution tie-breaker.
-  const votePart = Math.min(25, (candidate.voteAverage ?? 0) * 2.5);
+  // 5. Community vote confidence (TMDB null-language uploads with voteCount=0 are often titled) & resolution tie-breaker.
+  let voteConfidenceBonus = 0;
+  if (candidate.source === "tmdb" && candidate.isTextless && candidate.voteCount !== undefined) {
+    voteConfidenceBonus = candidate.voteCount >= 2 ? 60 : candidate.voteCount === 1 ? 25 : 0;
+  }
+  const hasVerifiedVotes = candidate.voteCount === undefined || candidate.voteCount > 0;
+  const votePart = hasVerifiedVotes ? Math.min(25, (candidate.voteAverage ?? 0) * 2.5) : 0;
   const resPart =
     candidate.width && candidate.height
       ? Math.min(20, Math.sqrt(candidate.width * candidate.height) / 100)
       : 0;
   const providerScorePart = candidate.providerScore ? Math.min(20, candidate.providerScore / 5000) : 0;
 
-  return score + votePart + resPart + providerScorePart;
+  return score + voteConfidenceBonus + votePart + resPart + providerScorePart;
 }
 
 export function rankArtworkCandidates(

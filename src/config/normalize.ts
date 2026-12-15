@@ -213,7 +213,7 @@ export function normalizeRenderProfile(params: URLSearchParams): RenderProfile |
   const outputLanguage = olRaw && /^[a-z]{2}(?:-[a-z0-9]{2,4})?$/.test(olRaw) ? olRaw : "en";
 
   const uoaRaw = getAlias("use_original_art", "uoa")?.trim().toLowerCase();
-  const useOriginalArt = uoaRaw ? uoaRaw === "1" || uoaRaw === "true" : true;
+  const useOriginalArt = uoaRaw ? uoaRaw === "1" || uoaRaw === "true" : false;
 
   const lbaRaw = getAlias("logo_bottom_anchor", "lba")?.trim().toLowerCase();
   const logoBottomAnchor = lbaRaw ? lbaRaw === "1" || lbaRaw === "true" : true;

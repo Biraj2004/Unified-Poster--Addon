@@ -28,18 +28,11 @@ export interface ArtworkRouteDeps {
   readonly tenantScope?: string;
 }
 
-export interface ArtworkRouteDeps {
-  readonly env: Record<string, unknown>;
-  readonly fetchFn: UpstreamFetch;
-  readonly credentials: ProviderCredentials;
-  readonly crosswalkIndex?: AnimeCrosswalkIndex;
-  readonly ctx?: ExecutionContext;
-  readonly tenantScope?: string;
-}
-
 function artworkResponseHeaders(extra: Record<string, string>): Record<string, string> {
   return {
     "access-control-allow-origin": "*",
+    "access-control-expose-headers":
+      "x-unifiedposter-cache, x-unifiedposter-transforms, x-unifiedposter-art-source, x-unifiedposter-logo-action, x-unifiedposter-logo-reason",
     "referrer-policy": "no-referrer",
     "x-content-type-options": "nosniff",
     ...extra,
@@ -166,11 +159,20 @@ export async function handleArtworkRequest(
   if (!isTenantScoped) {
     const edgeHit = await readEdgeCache(preliminaryKeys.edgeCachePath);
     if (edgeHit) {
+      const edgeHeaders = new Headers(edgeHit.headers);
+      const edgeEtag = edgeHeaders.get("etag");
+      const ifNoneMatch = request.headers.get("if-none-match");
+      if (ifNoneMatch && edgeEtag && ifNoneMatch === edgeEtag) {
+        await edgeHit.body?.cancel().catch(() => undefined);
+        edgeHeaders.set("x-unifiedposter-cache", "EDGE_HIT_304");
+        return new Response(null, { status: 304, headers: edgeHeaders });
+      }
+      edgeHeaders.set("x-unifiedposter-cache", "EDGE_HIT");
       if (request.method === "HEAD") {
         await edgeHit.body?.cancel().catch(() => undefined);
-        return new Response(null, { status: edgeHit.status, headers: edgeHit.headers });
+        return new Response(null, { status: edgeHit.status, headers: edgeHeaders });
       }
-      return edgeHit;
+      return new Response(edgeHit.body, { status: edgeHit.status, headers: edgeHeaders });
     }
   }
 
@@ -350,7 +352,11 @@ export async function handleArtworkRequest(
         ok: true as const,
         bytes: baseFetched.bytes,
         contentType: baseFetched.contentType,
+        digest: check.digest ?? "0",
         sourceUrl: art.selected.url,
+        artSource: art.selected.source,
+        logoAction: logoDecision.action,
+        logoReason: logoDecision.reason,
         ratingLabel,
         transforms: 0,
         usedImagesBinding: false,
@@ -373,7 +379,11 @@ export async function handleArtworkRequest(
         ok: true as const,
         bytes: composed.rendered.bytes,
         contentType: composed.rendered.contentType,
+        digest: composed.digest,
         sourceUrl: art.selected.url,
+        artSource: art.selected.source,
+        logoAction: logoBytes ? logoDecision.action : "no_logo",
+        logoReason: logoBytes ? logoDecision.reason : logoDecision.reason,
         ratingLabel,
         transforms: composed.rendered.estimatedTransforms,
         usedImagesBinding: true,
@@ -432,8 +442,12 @@ export async function handleArtworkRequest(
     headers: artworkResponseHeaders({
       "content-type": coalesced.value.contentType,
       "cache-control": cacheControl,
+      etag: `"${coalesced.value.digest}"`,
       "x-unifiedposter-cache": coalesced.coalesced ? "COALESCED" : "MISS",
       "x-unifiedposter-transforms": String(coalesced.value.transforms),
+      "x-unifiedposter-art-source": coalesced.value.artSource,
+      "x-unifiedposter-logo-action": coalesced.value.logoAction,
+      "x-unifiedposter-logo-reason": coalesced.value.logoReason,
     }),
   });
   if (!isTenantScoped && !isHead) {
