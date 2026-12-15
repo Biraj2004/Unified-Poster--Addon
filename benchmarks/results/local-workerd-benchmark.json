@@ -1,6 +1,6 @@
 {
   "environment": "local-workerd-127.0.0.1",
-  "measuredAt": "2026-12-15T20:42:56.671Z",
+  "measuredAt": "2026-12-15T22:07:41.954Z",
   "note": "Measures local cf dev (workerd) Images binding execution without external CDN/WAN latency.",
   "singlePass": {
     "portrait_compact_webp": {
@@ -9,9 +9,9 @@
       "bytes": 986,
       "dims": "300x450",
       "transformsPerColdRender": 4,
-      "p50Ms": 42.07,
-      "p95Ms": 240.73,
-      "maxMs": 240.73
+      "p50Ms": 51.44,
+      "p95Ms": 268.14,
+      "maxMs": 268.14
     },
     "portrait_standard_webp": {
       "runs": 5,
@@ -19,9 +19,9 @@
       "bytes": 2128,
       "dims": "500x750",
       "transformsPerColdRender": 4,
-      "p50Ms": 68.45,
-      "p95Ms": 69.43,
-      "maxMs": 69.43
+      "p50Ms": 72.36,
+      "p95Ms": 85.25,
+      "maxMs": 85.25
     },
     "landscape_compact_webp": {
       "runs": 5,
@@ -29,9 +29,9 @@
       "bytes": 450,
       "dims": "320x180",
       "transformsPerColdRender": 4,
-      "p50Ms": 28.8,
-      "p95Ms": 29.72,
-      "maxMs": 29.72
+      "p50Ms": 29.64,
+      "p95Ms": 30.88,
+      "maxMs": 30.88
     },
     "landscape_standard_webp": {
       "runs": 5,
@@ -39,9 +39,9 @@
       "bytes": 1144,
       "dims": "640x360",
       "transformsPerColdRender": 4,
-      "p50Ms": 50.69,
-      "p95Ms": 57.5,
-      "maxMs": 57.5
+      "p50Ms": 49,
+      "p95Ms": 55.16,
+      "maxMs": 55.16
     },
     "logo_png": {
       "runs": 5,
@@ -49,9 +49,9 @@
       "bytes": 278,
       "dims": "160x64",
       "transformsPerColdRender": 1,
-      "p50Ms": 17.18,
-      "p95Ms": 20.68,
-      "maxMs": 20.68
+      "p50Ms": 17,
+      "p95Ms": 21.41,
+      "maxMs": 21.41
     },
     "logo_webp": {
       "runs": 5,
@@ -59,43 +59,43 @@
       "bytes": 168,
       "dims": "160x64",
       "transformsPerColdRender": 1,
-      "p50Ms": 16.96,
-      "p95Ms": 18.8,
-      "maxMs": 18.8
+      "p50Ms": 17.8,
+      "p95Ms": 22.5,
+      "maxMs": 22.5
     }
   },
   "concurrencyBatches": {
     "batch_1": {
       "batchSize": 1,
       "successCount": 1,
-      "wallMs": 40,
-      "p50Ms": 39.92,
-      "p95Ms": 39.92,
-      "maxMs": 39.92
+      "wallMs": 39.58,
+      "p50Ms": 39.5,
+      "p95Ms": 39.5,
+      "maxMs": 39.5
     },
     "batch_6": {
       "batchSize": 6,
       "successCount": 6,
-      "wallMs": 120.94,
-      "p50Ms": 110.47,
-      "p95Ms": 120.5,
-      "maxMs": 120.5
+      "wallMs": 120.48,
+      "p50Ms": 112.89,
+      "p95Ms": 119.85,
+      "maxMs": 119.85
     },
     "batch_12": {
       "batchSize": 12,
       "successCount": 12,
-      "wallMs": 218.16,
-      "p50Ms": 206.2,
-      "p95Ms": 216.78,
-      "maxMs": 216.78
+      "wallMs": 249.14,
+      "p50Ms": 228.36,
+      "p95Ms": 248.39,
+      "maxMs": 248.39
     },
     "batch_24": {
       "batchSize": 24,
       "successCount": 24,
-      "wallMs": 387.87,
-      "p50Ms": 373.57,
-      "p95Ms": 385.17,
-      "maxMs": 385.91
+      "wallMs": 469.2,
+      "p50Ms": 440.88,
+      "p95Ms": 460.54,
+      "maxMs": 467.51
     }
   }
 }

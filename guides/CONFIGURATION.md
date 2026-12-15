@@ -15,11 +15,16 @@
 
 ## Ready-to-Copy Client URL Templates
 
-- **UnifiedMeta (`UNI-Metadata-Sync`):** `https://<host>/poster?id={id}&tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&type={type}&shape={shape}`
-- **AIOMetadata / Nuvio:** `https://<host>/poster?tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&stremio_id={id}&type={type}&shape={shape}`
-- **Standalone Logo:** `https://<host>/logo?id={id}&tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&type={type}`
-- **Episode Thumbnail:** `https://<host>/thumbnail?id={id}&tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&type={type}&season={season}&episode={episode}`
+- **UnifiedMeta Global URL (One URL for Everything — Movies, TV, Anime, Portrait, Landscape, Logo):**  
+  `https://<worker-host>/poster?id={id}&tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&type={type}&shape={shape}`
+- **AIOMetadata / Nuvio Global URL (Single Template):**  
+  `https://<worker-host>/poster?tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&stremio_id={id}&type={type}&shape={shape}`
+- **Optional Standalone Logo URL (only if a client requires a separate logo-only endpoint):**  
+  `https://<worker-host>/logo?id={id}&tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&type={type}`
+- **Optional Episode Thumbnail URL:**  
+  `https://<worker-host>/thumbnail?id={id}&tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&type={type}&season={season}&episode={episode}`
 
+> `<worker-host>` is your own deployed Cloudflare Worker domain (for example `unifiedposter.<account>.workers.dev`). When browsing the static GitHub Pages configurator, paste your Worker URL into **Worker Base URL**; when browsing directly on your Worker domain, it is auto-detected.  
 > Note: `shape=square` intentionally returns HTTP `400 unsupported_shape` so Nuvio and UnifiedMeta retain native square artwork untouched.
 
 ---
@@ -44,7 +49,7 @@
 | `badge_pos` | `bp` | `top_left` | `top_left`, `top_right`, `bottom_left`, `bottom_right`, `hidden` | Preferred rating pill placement (collision fallback moves to free corner). |
 | `poster_source_anime` | `psa` | `tvdb` | `tvdb`, `tmdb`, `fanart`, `native` | Anime poster source preference when season identity is verified. |
 | `anime_provider_art` | `apa` | `tvdb` | `tvdb`, `tmdb`, `fanart`, `native` | Anime backdrop/logo provider preference. |
-| `use_original_art` | `uoa` | `1` (`true`) | `1`/`true`, `0`/`false` | Preserves original-language posters over English replacements. |
+| `use_original_art` | `uoa` | `0` (`false`) | `1`/`true`, `0`/`false` | Default `0` picks verified community-voted textless art + transparent title logo overlay (with automatic fallback to titled art if textless/logo is missing). Set `1` to keep titled original-language portrait posters without logo overlay. |
 | `original_labels` | `ol` | `en` | ISO-639-1 (`en`, `bn`, `ja`, `hi`, ...) | Preferred localized output language. |
 | `mw` / `tw` | — | `lb:.99,tk:.01` / `tk:.8,rt:.2` | `<src>:<weight>,...` | Movie & TV weighted rating formulas (`src/enrichment/ratings.ts`). Included in cache key digest. |
 
@@ -64,7 +69,7 @@ Evaluated against `PostersPlus` (`dev @ 86fc1e8e8e29d566df7eb1d16e421e09500e7003
 | `fti=1` | Fast text/image handling | **Improved** | Bounded timeouts (`2.2–2.6 s` per provider, `4.2 s` total budget) replace `fti` flag. |
 | `mw=lb:.99,tk:.01`, `tw=tk:.8,rt:.2` | Letterboxd/Trakt movie & Trakt/RT series weights | **Exact** | Parsed identically by `parseWeightSpec`; missing sources are excluded rather than averaged as zero. |
 | `rdm=0` | Portrait rating display mode off | **Exact** | `rdm` alias maps `0`/`off` -> `false`. |
-| `uoa=1` | Prefer original-language artwork | **Exact** | `use_original_art`/`uoa` defaults to `true`. |
+| `uoa=1` | Prefer original-language artwork | **Configurable (`uoa=0` Default)** | Set `use_original_art`/`uoa=1` if you want original titled portrait posters without overlaid logos; default `uoa=0` unlocks clean textless art + optical logo composition while marking titled/fallback posters `isTextless: false` to prevent double logos. |
 | `psa=tvdb`, `apa=tvdb` | Prefer TVDB for anime artwork | **Improved** | `tvdb` default honored for Series 1 & matched seasons, but exact native season/cour art outranks ambiguous TVDB series art. |
 | `lp=native_if_original,native,english,original` | Dynamic logo language fallback chain | **Exact + Improved** | Exact 4-step priority resolution plus safe language-neutral fallback; `text` tokens skipped without dropping trailing steps. |
 | `fbs=photoreal` | Backdrop fallback style | **Unsupported / Excluded** | AI/synthetic backdrop generation intentionally excluded to uphold zero-AI, identity-first guarantees. |

@@ -1,19 +1,37 @@
 # Deployment, Security, Local Testing & Rollback
 
-## 1. GitHub Pages Deployment (`docs/`)
+## 1. GitHub Pages vs Cloudflare Worker URL (How Hosting Works)
 
-- Static configurator UI assets live in [`docs/`](../docs/index.html) (`.nojekyll` included).
-- In GitHub repository **Settings -> Pages**, choose **Deploy from a branch -> `main` -> `/docs`**.
-- When loaded from `https://<user>.github.io/<repo>/`, set **Worker Base URL** to your Cloudflare Worker origin for live search/previews. (`POST /api/setup` token sealing remains same-origin on the Worker.)
+- **Why do you deploy your own Worker URL?** Static GitHub Pages hosts only the configuration UI in [`docs/`](../docs/index.html) (`.nojekyll` included). Artwork resolution, secret provider keys (`TMDB_API_KEY`, `TVDB_API_KEY`, `FANART_API_KEY`, `MDBLIST_API_KEY`), Cloudflare Images composition, and R2 caching run on your own free **Cloudflare Worker** (`npx cf deploy`).
+- If you open the configurator directly on your Worker domain (`https://unifiedposter.<subdomain>.workers.dev/`), **Worker Base URL** auto-detects `window.location.origin` with zero manual entry.
+- If you host the UI on **GitHub Pages** (**Settings -> Pages -> Deploy from a branch -> `main` -> `/docs`**), enter your deployed Worker URL in **Worker Base URL** so search, live preview, and generated templates point to your Worker. (`POST /api/setup` token sealing remains same-origin on the Worker.)
 
-## 2. Cloudflare Worker Deployment (`cloudflare.config.ts`)
+## 2. Should You Host on Cloudflare & How to Protect Your Worker
 
-1. Provision dedicated R2 bucket `unifiedposter-artwork` (do **not** touch `UNI-Metadata-Sync` buckets or DNS).
-2. Confirm `ALLOW_PAID_SERVICES="false"` and default project caps (`10,000` req/day [`10%`], `3,000` Images transforms/mo, `2 GB` R2 [`20%`], `100k` Class A, `1M` Class B) leave full headroom for `UNI-Metadata-Sync` and companion services.
-3. Set secrets via Cloudflare Dashboard or `cf workers secrets update` (`>= 32` random bytes recommended):
-   - `ADMIN_TOKEN`, `POSTER_SIGNING_SECRET`
-   - Optional fallback keys: `TMDB_API_KEY`, `TVDB_API_KEY`, `MDBLIST_API_KEY`, `FANART_API_KEY`
-   - Optional lock: `REQUIRE_SIGNED_PUBLIC_URLS="true"`
+**Yes — hosting on Cloudflare Workers Free is strongly recommended for live artwork**, while GitHub Pages (`docs/`) acts strictly as a static Bring-Your-Own-Worker (BYOW) configurator for the community so strangers never pressure your Worker.
+
+### Step-by-Step Cloudflare Free Deployment
+
+1. Authenticate CLI: `npx cf login`
+2. Provision dedicated R2 bucket `unifiedposter-artwork`: `npx cf r2 buckets create unifiedposter-artwork` (do **not** touch `UNI-Metadata-Sync` buckets or DNS).
+3. Verify `ALLOW_PAID_SERVICES="false"` and default project caps (`10,000` req/day [`10%`], `3,000` Images transforms/mo, `2 GB` R2 [`20%`], `100k` Class A, `1M` Class B) leave full headroom for `UNI-Metadata-Sync`.
+4. Set Worker secrets (`cf workers secrets update` or Cloudflare Dashboard -> Worker -> Settings -> Variables & Secrets):
+   - Required security: `ADMIN_TOKEN` (32+ hex bytes), `POSTER_SIGNING_SECRET` (32+ hex bytes)
+   - Artwork keys: `TMDB_API_KEY`, `FANART_API_KEY`, optional `TVDB_API_KEY` (`https://thetvdb.com/api-information`), `MDBLIST_API_KEY`
+5. Deploy Worker:
+   ```bash
+   npx cf deploy
+   ```
+6. **Lock Down Against Public/Bot Quota Drain:**
+   - Once you generate your sealed `/up1.<token>/poster?...` template on `https://unifiedposter.<your-subdomain>.workers.dev/`, set **`REQUIRE_SIGNED_PUBLIC_URLS="true"`** in Worker Variables (Cloudflare Dashboard or CLI).
+   - Unauthenticated `/poster?id=...` hits from strangers receive `403 signature_required` immediately (`0` upstream calls, `0` R2 reads, `0` Images transforms), while your sealed `/up1.<token>` (and `UNI-Metadata-Sync` HMAC URLs) work seamlessly across all 10 of your devices.
+
+### 10-Device Scaling & Single-Addon UnifiedMeta Setup
+
+- Install **ONLY `UNI-Metadata-Sync`** across your 10 Stremio / Nuvio devices (Phone, TV, Tablet, Web).
+- Paste your sealed UnifiedPoster Global One-URL into `UNI-Metadata-Sync`'s **Custom Poster URL** (`POSTER_URL_TEMPLATE` or `/setup` -> Poster URL, omitting `&fb=` for `0 ms` miss fallback).
+- Device #1 triggers at most `1` cold Worker call + `<= 1` R2 write; `UNI-Metadata-Sync`'s edge cache (`caches.default`) + UnifiedPoster's L1 Edge + L2 R2 + `ETag` `304` serve Devices #2–#10 with `0` extra Images transforms.
+- Typical 10-device usage fits comfortably inside `10,000` req/day (`~1,000` edge-miss req/device/day headroom) and `3,000` monthly transforms (rendered items stay reusable across all 10 devices in R2).
 
 ```bash
 npm ci
@@ -43,4 +61,4 @@ npx cf deploy
 
 - **Client Rollback:** Remove UnifiedPoster's URL in UnifiedMeta/AIOMetadata/Nuvio or revert to Posters+; native IDs and catalogs remain untouched.
 - **Worker Rollback:** Roll back deployment version in Cloudflare Dashboard, or bump `RENDERER_COMPAT_VERSION` in `src/config/defaults.ts` instead of purging R2.
-- **Known Limitations:** Live Cloudflare staging (`Cf-Cache-Status: HIT` & `.draw()` billing units) and USB 5G phone tests are pending authorized staging deployment; Cloudflare production `IMAGES.text()` requires a hosted `font` URL (gracefully degrades if omitted).
+- **Known Limitations:** Live Cloudflare staging (`Cf-Cache-Status: HIT` & `.draw()` billing units) and USB 5G phone tests are pending authorized staging deployment; Cloudflare production `IMAGES.text()` requires a hosted `font` URL (gracefully degrades if omitted); and Miniflare's local `cf dev` `IMAGES` simulator (`imagesLocalFetcher`) skips `imageIndex !== 0` `.draw()` overlay layers locally while reporting accurate `x-unifiedposter-transforms` and `x-unifiedposter-logo-action` headers (full multi-layer overlay compositing executes on deployed Cloudflare Workers).

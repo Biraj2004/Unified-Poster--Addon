@@ -45,6 +45,7 @@
         <nav class="topbar-actions" aria-label="Primary navigation and external references">
           <a class="nav-link" href="#config-heading">Configure</a>
           <a class="nav-link" href="#preview-heading">Live Preview</a>
+          <a class="nav-link" href="#faq-heading">FAQ &amp; Stack</a>
           <a
             class="nav-link"
             href="https://github.com/Biraj2004/UNI-Metadata-Sync"
@@ -109,7 +110,9 @@
                   inputmode="url"
                   placeholder="https://unifiedposter.your-subdomain.workers.dev"
                 />
-                <span class="field-hint">Optional on Worker origin; enter deployed Worker URL when using GitHub Pages.</span>
+                <span class="field-hint"
+                  >Auto-detected when opened on your own Cloudflare Worker (<code>*.workers.dev</code>). Only enter your Worker URL here if browsing via GitHub Pages.</span
+                >
               </div>
 
               <div class="field">
@@ -240,8 +243,8 @@
 
             <div class="toggle-grid">
               <label class="checkbox-row" for="cfg-uoa">
-                <input id="cfg-uoa" type="checkbox" checked />
-                <span>Prefer Original Art (uoa=1)</span>
+                <input id="cfg-uoa" type="checkbox" />
+                <span>Original Titled Art Only (uoa=1 — skips logo overlay on portraits)</span>
               </label>
               <label class="checkbox-row" for="cfg-rdm">
                 <input id="cfg-rdm" type="checkbox" />
@@ -330,29 +333,34 @@
           </form>
 
           <div id="templates-box" class="template-list" hidden>
-            <div class="template-item">
-              <label for="tpl-unifiedmeta">UnifiedMeta Template</label>
+            <div class="template-item featured">
+              <label for="tpl-unifiedmeta"
+                >UnifiedMeta Global URL (One URL for Everything — Movies, TV, Anime, Landscape, Logo)</label
+              >
               <div class="copy-row">
                 <input id="tpl-unifiedmeta" type="text" readonly />
-                <button type="button" class="btn copy-btn" data-copy-target="tpl-unifiedmeta">Copy</button>
+                <button type="button" class="btn primary copy-btn" data-copy-target="tpl-unifiedmeta">Copy Global URL</button>
               </div>
+              <span class="field-hint"
+                >Paste this single template into UnifiedMeta Custom Poster URL. Handles every type &amp; shape dynamically without altering catalogs or delaying new releases.</span
+              >
             </div>
             <div class="template-item">
-              <label for="tpl-aiometadata">AIOMetadata / Nuvio Template</label>
+              <label for="tpl-aiometadata">AIOMetadata / Nuvio Global Template (Single Template for Direct Addons)</label>
               <div class="copy-row">
                 <input id="tpl-aiometadata" type="text" readonly />
                 <button type="button" class="btn copy-btn" data-copy-target="tpl-aiometadata">Copy</button>
               </div>
             </div>
             <div class="template-item">
-              <label for="tpl-logo">Standalone Logo Template</label>
+              <label for="tpl-logo">Standalone Logo URL (Optional — use only if client requests a separate transparent logo endpoint)</label>
               <div class="copy-row">
                 <input id="tpl-logo" type="text" readonly />
                 <button type="button" class="btn copy-btn" data-copy-target="tpl-logo">Copy</button>
               </div>
             </div>
             <div class="template-item">
-              <label for="tpl-thumbnail">Episode Thumbnail Template</label>
+              <label for="tpl-thumbnail">Episode Thumbnail URL (Optional — episodic still cards)</label>
               <div class="copy-row">
                 <input id="tpl-thumbnail" type="text" readonly />
                 <button type="button" class="btn copy-btn" data-copy-target="tpl-thumbnail">Copy</button>
@@ -390,9 +398,10 @@
             <div id="search-results" class="search-results" role="listbox" aria-label="Search results" hidden></div>
 
             <div class="quick-picks" aria-label="Quick preview samples">
-              <button type="button" class="quick-pill" data-id="tt1375666" data-type="movie" data-title="Inception (2010)">Inception</button>
+              <button type="button" class="quick-pill" data-id="tmdb:27205" data-type="movie" data-title="Inception (2010)">Inception</button>
+              <button type="button" class="quick-pill" data-id="kitsu:244" data-type="series" data-title="Bleach (2004)">Bleach 2004</button>
               <button type="button" class="quick-pill" data-id="kitsu:43078" data-type="series" data-title="Bleach: TYBW">Bleach TYBW</button>
-              <button type="button" class="quick-pill" data-id="kitsu:12" data-type="series" data-title="One Piece">One Piece</button>
+              <button type="button" class="quick-pill" data-id="kitsu:1" data-type="series" data-title="Cowboy Bebop (1998)">Cowboy Bebop</button>
               <button type="button" class="quick-pill" data-id="kitsu:42586" data-type="movie" data-title="Demon Slayer: Mugen Train">Mugen Train</button>
             </div>
           </div>
@@ -426,20 +435,166 @@
         </aside>
       </main>
 
-      <footer class="site-footer">
-        <div class="footer-inner">
-          <span
-            >UnifiedPoster · Built by
-            <a href="https://iambiraj.vercel.app" target="_blank" rel="noopener noreferrer">Biraj Sarkar</a> · GNU
-            AGPL-3.0-or-later</span
-          >
-          <div class="footer-links">
+      <section class="panel faq-panel" id="section-faq" aria-labelledby="faq-heading">
+        <div class="section-head">
+          <div>
+            <span class="section-eyebrow">Architecture, Hosting &amp; Answers</span>
+            <h2 id="faq-heading">FAQ &amp; Connected Stack</h2>
+          </div>
+          <span class="subtle-meta">Cloudflare Free · Zero Catalog Delay</span>
+        </div>
+
+        <div class="faq-grid">
+          <details class="faq-card" open>
+            <summary>Why do I deploy my own Worker URL?</summary>
+            <p>
+              GitHub Pages only hosts this static configurator UI. All live artwork lookup, TMDB/TVDB/Kitsu chaining,
+              and Cloudflare Images composition run inside your own free Cloudflare Worker (<code
+                >npx cf deploy</code
+              >), keeping your provider API keys inside Cloudflare secrets without third-party servers.
+            </p>
+          </details>
+          <details class="faq-card" open>
+            <summary>Which URL goes into UnifiedMeta? (Global One-URL)</summary>
+            <p>
+              Use the <strong>UnifiedMeta Global URL</strong> above. One single template handles movies, series, anime
+              seasons, portraits, landscape backdrops, and <code>shape=logo</code> automatically via placeholders.
+              UnifiedMeta preserves all catalog timing and new releases while outsourcing artwork safely.
+            </p>
+          </details>
+          <details class="faq-card">
+            <summary>Why UnifiedPoster over Posters+ / Pictorium / RPDB?</summary>
+            <p>
+              UnifiedPoster eliminates Season 1 pollution on seasonal anime (e.g. <em>Bleach: TYBW</em> vs 2004), chains
+              Kitsu/AniList/TVDB/TMDB dynamically for old or niche anime without hardcoded bloat, prevents double-logo
+              overlap using community-voted textless confidence and fallback locking, and runs inside a 5-service Free
+              Cloudflare budget (10k req/day, 3k transforms/mo, 2 GB R2).
+            </p>
+          </details>
+          <details class="faq-card">
+            <summary>Does it delay newly released titles or catalogs?</summary>
+            <p>
+              No. Metadata delivery stays completely decoupled in UnifiedMeta, and upcoming or brand-new releases use
+              short 60s–1h edge revalidation with stale-while-revalidate and async background persistence.
+            </p>
+          </details>
+        </div>
+
+        <div class="ecosystem-row">
+          <span class="ecosystem-label">Ecosystem &amp; Credits:</span>
+          <div class="ecosystem-links">
             <a href="https://github.com/Biraj2004/UNI-Metadata-Sync" target="_blank" rel="noopener noreferrer"
               >UnifiedMeta</a
             >
-            <a href="https://github.com/UmbraProjects/PostersPlus" target="_blank" rel="noopener noreferrer">Posters+</a>
-            <a href="https://github.com/Eful97/Pictorium" target="_blank" rel="noopener noreferrer">Pictorium</a>
-            <a href="https://github.com/NuvioMedia/NuvioMobile" target="_blank" rel="noopener noreferrer">Nuvio Client</a>
+            <a href="https://github.com/Biraj2004/nuvio-web-enhanced" target="_blank" rel="noopener noreferrer"
+              >Nuvio Web Enhanced</a
+            >
+            <a href="https://github.com/Biraj2004/nuvio-google-search" target="_blank" rel="noopener noreferrer"
+              >Nuvio Google Search</a
+            >
+            <a href="https://github.com/Biraj2004/torbox-library-sync-addon" target="_blank" rel="noopener noreferrer"
+              >TorBox Library Sync</a
+            >
+            <a href="https://github.com/UmbraProjects/PostersPlus" target="_blank" rel="noopener noreferrer"
+              >Posters+ (Upstream Reference)</a
+            >
+            <a href="https://github.com/Eful97/Pictorium" target="_blank" rel="noopener noreferrer"
+              >Pictorium (Upstream Reference)</a
+            >
+            <a href="https://github.com/NuvioMedia/NuvioMobile" target="_blank" rel="noopener noreferrer"
+              >Nuvio Mobile</a
+            >
+          </div>
+        </div>
+      </section>
+
+      <footer class="site-footer" aria-labelledby="footer-brand-heading">
+        <div class="footer-inner">
+          <div class="footer-grid">
+            <div class="footer-col footer-brand-col">
+              <div class="footer-brand-row">
+                <img src="./logo.svg" alt="" width="24" height="24" aria-hidden="true" />
+                <strong id="footer-brand-heading">UnifiedPoster</strong>
+              </div>
+              <p class="footer-desc">
+                Identity-first artwork, transparent title logos &amp; episodic thumbnails running natively inside
+                Cloudflare Workers Free, Images &amp; R2.
+              </p>
+              <p class="footer-meta">
+                Built &amp; maintained by
+                <a href="https://iambiraj.vercel.app" target="_blank" rel="noopener noreferrer">Biraj Sarkar</a>
+                (<a href="https://github.com/Biraj2004" target="_blank" rel="noopener noreferrer">@Biraj2004</a>) ·
+                <a
+                  href="https://github.com/Biraj2004/Unified-Poster-Addon/blob/main/LICENSE"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  >GNU AGPL-3.0-or-later</a
+                >
+              </p>
+            </div>
+
+            <div class="footer-col">
+              <h3 class="footer-heading">Ecosystem Stack</h3>
+              <ul class="footer-list">
+                <li>
+                  <a href="https://github.com/Biraj2004/UNI-Metadata-Sync" target="_blank" rel="noopener noreferrer"
+                    >UNI-Metadata-Sync (UnifiedMeta)</a
+                  >
+                </li>
+                <li>
+                  <a href="https://github.com/Biraj2004/nuvio-web-enhanced" target="_blank" rel="noopener noreferrer"
+                    >Nuvio Web Enhanced</a
+                  >
+                </li>
+                <li>
+                  <a
+                    href="https://github.com/Biraj2004/torbox-library-sync-addon"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    >TorBox Library Sync</a
+                  >
+                </li>
+                <li>
+                  <a href="https://github.com/Biraj2004/nuvio-google-search" target="_blank" rel="noopener noreferrer"
+                    >Nuvio Google Search Extension</a
+                  >
+                </li>
+              </ul>
+            </div>
+
+            <div class="footer-col">
+              <h3 class="footer-heading">Credits &amp; Data Sources</h3>
+              <ul class="footer-list">
+                <li>
+                  <a href="https://github.com/UmbraProjects/PostersPlus" target="_blank" rel="noopener noreferrer"
+                    >Posters+ (AGPL-3.0 Reference)</a
+                  >
+                </li>
+                <li>
+                  <a href="https://github.com/Eful97/Pictorium" target="_blank" rel="noopener noreferrer"
+                    >Pictorium (AGPL-3.0 Reference)</a
+                  >
+                </li>
+                <li>
+                  <a href="https://github.com/NuvioMedia/NuvioMobile" target="_blank" rel="noopener noreferrer"
+                    >Nuvio Mobile (GPL-3.0)</a
+                  >
+                  ·
+                  <a href="https://github.com/Kometa-Team/Anime-IDs" target="_blank" rel="noopener noreferrer"
+                    >Anime-IDs (MIT)</a
+                  >
+                </li>
+                <li>
+                  Artwork &amp; IDs via
+                  <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">TMDB</a>,
+                  <a href="https://thetvdb.com/" target="_blank" rel="noopener noreferrer">TVDB</a>,
+                  <a href="https://fanart.tv/" target="_blank" rel="noopener noreferrer">Fanart.tv</a>,
+                  <a href="https://kitsu.app/" target="_blank" rel="noopener noreferrer">Kitsu</a>,
+                  <a href="https://anilist.co/" target="_blank" rel="noopener noreferrer">AniList</a> &amp;
+                  <a href="https://mdblist.com/" target="_blank" rel="noopener noreferrer">MDBList</a>
+                </li>
+              </ul>
+            </div>
           </div>
         </div>
       </footer>

@@ -322,8 +322,10 @@ async function loadLiveTitlePreview() {
         const ms = Math.round(performance.now() - t0);
         const kb = (blob.size / 1024).toFixed(1);
         const cacheTag = res.headers.get("x-unifiedposter-cache") || "LIVE";
+        const artSrc = res.headers.get("x-unifiedposter-art-source") || "provider";
+        const logoAction = res.headers.get("x-unifiedposter-logo-action") || "none";
         chip.textContent = `${cacheTag} · ${ms}ms`;
-        meta.textContent = `${selectedTitle.title} · ${currentShape} · ${kb} KB`;
+        meta.textContent = `${selectedTitle.title} · ${currentShape} · ${kb} KB · art: ${artSrc} · logo: ${logoAction}`;
         updateLocalOverlayPreview();
         return;
       }
