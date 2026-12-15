@@ -40,9 +40,12 @@ export interface NormalizedProviderTitleData {
   readonly imdbId?: string;
   readonly tmdbId?: number;
   readonly tvdbId?: number;
+  readonly tvdbSeason?: number;
+  readonly tmdbSeason?: number;
   readonly kitsuId?: number;
   readonly anilistId?: number;
   readonly malId?: number;
+  readonly hasPrequel?: boolean;
   readonly artworks: readonly ArtworkCandidate[];
   readonly rating?: {
     readonly source: string;

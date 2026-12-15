@@ -146,7 +146,7 @@ export class AnimeCrosswalkIndex {
 export const BUILT_IN_ANIME_CROSSWALK_RECORDS: readonly AnimeCrosswalkRecord[] = [
   { kitsuId: 45401, imdbId: "tt15830678", tvdbSeason: 1, contentKind: "anime_series", releaseYear: 2022, source: "builtin-crosswalk" },
   { kitsuId: 244, malId: 269, imdbId: "tt0434665", tmdbId: 30984, tmdbSide: "tv", tvdbId: 74796, tvdbSeason: 1, contentKind: "anime_series", releaseYear: 2004, source: "builtin-crosswalk" },
-  { kitsuId: 43078, malId: 41467, anilistId: 116674, imdbId: "tt14986406", tmdbId: 30984, tmdbSide: "tv", tvdbId: 74796, tvdbSeason: 17, contentKind: "anime_series", releaseYear: 2022, source: "builtin-crosswalk" },
+  { kitsuId: 43078, malId: 41467, anilistId: 116674, imdbId: "tt14986406", tmdbId: 30984, tmdbSide: "tv", tmdbSeason: 2, tvdbId: 74796, tvdbSeason: 17, contentKind: "anime_series", releaseYear: 2022, source: "builtin-crosswalk" },
   { kitsuId: 46903, imdbId: "tt14986406", tmdbId: 30984, tmdbSide: "tv", tvdbId: 74796, tvdbSeason: 17, tvdbEpisodeOffset: 13, contentKind: "anime_series", releaseYear: 2023, source: "builtin-crosswalk" },
   { kitsuId: 13209, malId: 34572, anilistId: 97940, imdbId: "tt7441658", tmdbId: 73223, tmdbSide: "tv", tvdbId: 331753, tvdbSeason: 1, contentKind: "anime_series", releaseYear: 2017, source: "builtin-crosswalk" },
   { kitsuId: 12, imdbId: "tt0388629", tmdbId: 37854, tmdbSide: "tv", tvdbSeason: 1, contentKind: "anime_series", releaseYear: 1999, source: "builtin-crosswalk" },

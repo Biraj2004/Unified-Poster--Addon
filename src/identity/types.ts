@@ -44,6 +44,7 @@ export interface ExternalIdSet {
   readonly tvdbMovieId?: number;
   readonly tvdbSeason?: number;
   readonly tvdbEpisodeOffset?: number;
+  readonly tmdbSeason?: number;
   readonly kitsuId?: number;
   readonly anilistId?: number;
   readonly malId?: number;

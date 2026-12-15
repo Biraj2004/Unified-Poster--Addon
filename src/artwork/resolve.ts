@@ -3,6 +3,7 @@ import { analyzeAnimeScope } from "../identity/anime.ts";
 import type { CanonicalContentIdentity } from "../identity/types.ts";
 import { validateMappingCandidate } from "../identity/validate.ts";
 import { fetchAniListArtwork } from "../providers/anilist.ts";
+import { discoverTmdbAnimeMatch } from "../providers/anime-bridge.ts";
 import { fetchFanartArtwork } from "../providers/fanart.ts";
 import { fetchKitsuArtwork } from "../providers/kitsu.ts";
 import { fetchTmdbArtwork, findTmdbByImdb } from "../providers/tmdb.ts";
@@ -31,6 +32,15 @@ function collectVerifiedArtworks(
   identity: CanonicalContentIdentity,
   data: NormalizedProviderTitleData,
 ): ArtworkCandidate[] {
+  const effectiveTvdbSeason =
+    data.source === "tmdb"
+      ? data.tmdbSeason !== undefined && data.tmdbSeason === identity.externalIds.tmdbSeason
+        ? identity.seasonNumber
+        : identity.externalIds.tvdbSeason
+      : data.source === "tvdb"
+        ? (data.tvdbSeason ?? identity.externalIds.tvdbSeason)
+        : undefined;
+
   const check = validateMappingCandidate(identity, {
     source: data.source,
     mediaType: data.mediaType,
@@ -44,7 +54,7 @@ function collectVerifiedArtworks(
     tmdbId: data.tmdbId,
     tvdbId: data.tvdbId,
     seasonNumber: identity.seasonNumber,
-    tvdbSeason: data.source === "tvdb" || data.source === "tmdb" ? identity.externalIds.tvdbSeason : undefined,
+    tvdbSeason: effectiveTvdbSeason,
   });
 
   if (!check.accepted) return [];
@@ -85,12 +95,16 @@ export async function resolveArtworkForIdentity(
 
   const tasks: Array<Promise<void>> = [];
 
+  let tmdbFetched = false;
   // Bounded fan-out: query at most the relevant providers for this identity/profile.
   if (tmdbId && creds.tmdbApiKey) {
+    tmdbFetched = true;
     tasks.push(
       fetchTmdbArtwork(fetchFn, creds.tmdbApiKey, tmdbId, identity.contentType, {
-        seasonNumber: identity.seasonNumber,
+        seasonNumber: identity.externalIds.tmdbSeason ?? identity.seasonNumber,
         episodeNumber: identity.episode?.episodeNumber,
+        expectedReleaseYear: identity.releaseYear,
+        expectedReleaseDate: identity.releaseDate,
         signal: options.signal,
       }).then((res) => {
         providerStatuses.tmdb = res.status;
@@ -103,11 +117,13 @@ export async function resolveArtworkForIdentity(
     );
   }
 
+  let tvdbFetched = false;
   const tvdbId =
     identity.contentType === "movie"
       ? identity.externalIds.tvdbMovieId
       : identity.externalIds.tvdbSeriesId;
   if (tvdbId && creds.tvdbApiKey) {
+    tvdbFetched = true;
     tasks.push(
       fetchTvdbArtwork(fetchFn, creds.tvdbApiKey, tvdbId, identity.contentType, {
         seasonNumber: identity.externalIds.tvdbSeason ?? identity.seasonNumber,
@@ -123,23 +139,24 @@ export async function resolveArtworkForIdentity(
     );
   }
 
-  let kitsuProducedArtwork = false;
+  let kitsuData: NormalizedProviderTitleData | undefined;
   if (identity.isAnime && identity.externalIds.kitsuId) {
     tasks.push(
       fetchKitsuArtwork(fetchFn, identity.externalIds.kitsuId, options.signal).then((res) => {
         providerStatuses.kitsu = res.status;
         if (res.status === "ok" && res.data) {
+          kitsuData = res.data;
           originalLanguage ??= res.data.originalLanguage;
           releaseYear ??= res.data.releaseYear;
-          const verified = collectVerifiedArtworks(identity, res.data);
-          if (verified.length > 0) kitsuProducedArtwork = true;
-          allCandidates.push(...verified);
+          allCandidates.push(...collectVerifiedArtworks(identity, res.data));
         }
       }),
     );
   }
 
-  // Fanart is only fetched when explicitly preferred or when a key is present and logos/art need it.
+  // Fetch Fanart.tv when explicitly requested OR when Fanart key is supplied for logos,
+  // landscape art, or TVDB-absent anime enrichment (runs bounded in parallel).
+  let fanartFetched = false;
   const fanartLookupId =
     identity.contentType === "movie"
       ? (identity.externalIds.imdbId ?? (tmdbId ? String(tmdbId) : undefined))
@@ -149,8 +166,11 @@ export async function resolveArtworkForIdentity(
   const wantsFanart =
     profile.animePosterSource === "fanart" ||
     profile.animeProviderSource === "fanart" ||
-    profile.shape === "logo";
+    profile.shape === "logo" ||
+    profile.shape === "landscape" ||
+    profile.shape === "poster";
   if (wantsFanart && fanartLookupId && creds.fanartApiKey) {
+    fanartFetched = true;
     tasks.push(
       fetchFanartArtwork(
         fetchFn,
@@ -169,31 +189,126 @@ export async function resolveArtworkForIdentity(
 
   await Promise.all(tasks);
 
-  // Bounded AniList fallback if Kitsu wasn't available, failed, or returned no artwork.
+  // Dynamic anime identity chaining (for niche/old/seasonal anime not in the compact crosswalk).
+  const discoveredTvdbId = tvdbId ?? kitsuData?.tvdbId;
+  const discoveredTvdbSeason = identity.externalIds.tvdbSeason ?? kitsuData?.tvdbSeason ?? identity.seasonNumber;
+  const discoveredAnilistId = identity.externalIds.anilistId ?? kitsuData?.anilistId;
+  const discoveredMalId = identity.externalIds.malId ?? kitsuData?.malId;
+
+  let anilistData: NormalizedProviderTitleData | undefined;
+  const stage2Tasks: Array<Promise<void>> = [];
+
+  if (identity.isAnime && (discoveredAnilistId || discoveredMalId)) {
+    stage2Tasks.push(
+      fetchAniListArtwork(
+        fetchFn,
+        {
+          anilistId: discoveredAnilistId,
+          malId: discoveredMalId,
+        },
+        options.signal,
+      ).then((res) => {
+        providerStatuses.anilist = res.status;
+        if (res.status === "ok" && res.data) {
+          anilistData = res.data;
+          originalLanguage ??= res.data.originalLanguage;
+          releaseYear ??= res.data.releaseYear;
+          allCandidates.push(...collectVerifiedArtworks(identity, res.data));
+        }
+      }),
+    );
+  }
+
+  if (identity.isAnime && !tvdbFetched && discoveredTvdbId && creds.tvdbApiKey) {
+    stage2Tasks.push(
+      fetchTvdbArtwork(fetchFn, creds.tvdbApiKey, discoveredTvdbId, identity.contentType, {
+        seasonNumber: discoveredTvdbSeason,
+        signal: options.signal,
+      }).then((res) => {
+        providerStatuses.tvdb = res.status;
+        if (res.status === "ok" && res.data) {
+          originalLanguage ??= res.data.originalLanguage;
+          releaseYear ??= res.data.releaseYear;
+          allCandidates.push(...collectVerifiedArtworks(identity, res.data));
+        }
+      }),
+    );
+  }
+
+  if (identity.isAnime && !fanartFetched && discoveredTvdbId && creds.fanartApiKey && wantsFanart) {
+    fanartFetched = true;
+    stage2Tasks.push(
+      fetchFanartArtwork(
+        fetchFn,
+        creds.fanartApiKey,
+        String(discoveredTvdbId),
+        identity.contentType,
+        options.signal,
+      ).then((res) => {
+        providerStatuses.fanart = res.status;
+        if (res.status === "ok" && res.data) {
+          allCandidates.push(...collectVerifiedArtworks(identity, res.data));
+        }
+      }),
+    );
+  }
+
+  await Promise.all(stage2Tasks);
+
+  const discoveredContentKind = kitsuData?.contentKind ?? anilistData?.contentKind ?? identity.contentKind;
+  const animeScope = identity.isAnime ? analyzeAnimeScope(identity) : undefined;
+  const dynamicIsSpecial =
+    discoveredContentKind === "ova" ||
+    discoveredContentKind === "ona" ||
+    discoveredContentKind === "special" ||
+    discoveredContentKind === "compilation";
+  const dynamicIsLaterSeason = Boolean(anilistData?.hasPrequel) && discoveredContentKind !== "anime_movie";
+  const dynamicRequiresSeasonArtwork =
+    Boolean(animeScope?.requiresSeasonArtwork) || dynamicIsLaterSeason || dynamicIsSpecial;
+
+  // Bounded strict TMDB bridge for anime movies and standalone/Season 1 anime (logos, 16:9 backdrops, HD art).
   if (
     identity.isAnime &&
-    !kitsuProducedArtwork &&
-    (identity.externalIds.anilistId || identity.externalIds.malId)
+    !tmdbFetched &&
+    !tmdbId &&
+    creds.tmdbApiKey &&
+    !dynamicIsLaterSeason &&
+    !animeScope?.isLaterSeasonOrCour &&
+    !dynamicIsSpecial
   ) {
-    const res = await fetchAniListArtwork(
-      fetchFn,
-      {
-        anilistId: identity.externalIds.anilistId,
-        malId: identity.externalIds.malId,
-      },
-      options.signal,
-    );
-    providerStatuses.anilist = res.status;
-    if (res.status === "ok" && res.data) {
-      originalLanguage ??= res.data.originalLanguage;
-      releaseYear ??= res.data.releaseYear;
-      allCandidates.push(...collectVerifiedArtworks(identity, res.data));
+    const bridgeTitle = kitsuData?.title ?? anilistData?.title;
+    const bridgeOrigTitle = kitsuData?.originalTitle ?? anilistData?.originalTitle;
+    const bridgeYear = releaseYear ?? kitsuData?.releaseYear ?? anilistData?.releaseYear;
+    const bridgeMatch = await discoverTmdbAnimeMatch(fetchFn, creds.tmdbApiKey, {
+      title: bridgeTitle,
+      originalTitle: bridgeOrigTitle,
+      mediaType: identity.contentType,
+      releaseYear: bridgeYear,
+      signal: options.signal,
+    });
+    if (bridgeMatch) {
+      tmdbId = bridgeMatch.tmdbId;
+      const tmdbRes = await fetchTmdbArtwork(
+        fetchFn,
+        creds.tmdbApiKey,
+        bridgeMatch.tmdbId,
+        identity.contentType,
+        {
+          seasonNumber: identity.seasonNumber,
+          episodeNumber: identity.episode?.episodeNumber,
+          expectedReleaseYear: bridgeYear,
+          signal: options.signal,
+        },
+      );
+      providerStatuses.tmdb = tmdbRes.status;
+      if (tmdbRes.status === "ok" && tmdbRes.data) {
+        allCandidates.push(...collectVerifiedArtworks(identity, tmdbRes.data));
+      }
     }
   }
 
-  // Guard: for later anime seasons/cours, drop generic series backdrops from parent-only sources
+  // Guard: for later anime seasons/cours, drop generic series posters from parent-only sources
   // if season-specific artwork is required and available.
-  const animeScope = identity.isAnime ? analyzeAnimeScope(identity) : undefined;
   const targetMatchesShape = (c: ArtworkCandidate) =>
     profile.shape === "poster"
       ? c.kind === "poster"
@@ -201,7 +316,7 @@ export async function resolveArtworkForIdentity(
         ? c.kind === "landscape" || c.kind === "backdrop"
         : c.kind === "backdrop";
   const filteredCandidates =
-    animeScope?.requiresSeasonArtwork &&
+    dynamicRequiresSeasonArtwork &&
     allCandidates.some((c) => targetMatchesShape(c) && c.isSeasonSpecific)
       ? allCandidates.filter((c) => c.kind === "logo" || c.isSeasonSpecific)
       : allCandidates;
@@ -214,6 +329,8 @@ export async function resolveArtworkForIdentity(
         kind: profile.shape === "landscape" ? "landscape" : "poster",
         url: safeFb.href,
         language: null,
+        // External fallback thumbs (Cinemeta/Kitsu) almost always carry baked titles.
+        isTextless: false,
         titleIdentityVerified: true,
       });
     }

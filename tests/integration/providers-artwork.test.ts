@@ -4,6 +4,7 @@ import { rankArtworkCandidates } from "../../src/artwork/rank.ts";
 import { resolveArtworkForIdentity } from "../../src/artwork/resolve.ts";
 import { DEFAULT_RENDER_PROFILE } from "../../src/config/schema.ts";
 import { resolveBaseIdentity } from "../../src/identity/resolve.ts";
+import { resolveLogoSelection } from "../../src/logos/resolve.ts";
 import { __resetAniListCooldownForTest } from "../../src/providers/anilist.ts";
 import { __resetTvdbTokenCacheForTest } from "../../src/providers/tvdb.ts";
 import { redactUrlSecrets, validateExternalHttpsUrl } from "../../src/shared/http.ts";
@@ -193,5 +194,183 @@ describe("Stage 3 provider adapters, artwork ranking, and fallback", () => {
     expect(safe.type).toBe("redirect");
     expect(safe.status).toBe(302);
     expect(safe.cacheControl).toBe("public, max-age=300, stale-while-revalidate=300");
+  });
+
+  it("prevents double-logo overlap on trusted fallback posters and prefers voted textless TMDB art", async () => {
+    const movie = resolveBaseIdentity({
+      id: "tmdb:27205",
+      tmdbId: "27205",
+      type: "movie",
+      originalLanguage: "en",
+      releaseYear: 2010,
+    })!;
+
+    const fallbackArt = await resolveArtworkForIdentity(
+      async () => new Response("Not Found", { status: 404 }),
+      movie,
+      DEFAULT_RENDER_PROFILE,
+      {},
+      { trustedFallbackUrl: "https://images.metahub.space/poster/medium/tt1375666/img" },
+    );
+    expect(fallbackArt.selected?.source).toBe("unifiedmeta");
+    expect(fallbackArt.selected?.isTextless).toBe(false);
+
+    const logoDecision = resolveLogoSelection(
+      [
+        {
+          source: "tmdb",
+          kind: "logo",
+          url: "https://image.tmdb.org/t/p/w500/inception-logo.png",
+          language: "en",
+          width: 400,
+          height: 120,
+          titleIdentityVerified: true,
+        },
+      ],
+      movie,
+      DEFAULT_RENDER_PROFILE,
+      { selectedArtwork: fallbackArt.selected },
+    );
+    expect(logoDecision.action).toBe("keep_original_artwork");
+
+    const ranked = rankArtworkCandidates(
+      [
+        {
+          source: "tmdb",
+          kind: "poster",
+          url: "https://image.tmdb.org/t/p/w780/unvoted-titled.jpg",
+          language: null,
+          isTextless: true,
+          voteCount: 0,
+          voteAverage: 10,
+          width: 1000,
+          height: 1500,
+          titleIdentityVerified: true,
+        },
+        {
+          source: "tmdb",
+          kind: "poster",
+          url: "https://image.tmdb.org/t/p/w780/voted-textless.jpg",
+          language: null,
+          isTextless: true,
+          voteCount: 8,
+          voteAverage: 5.8,
+          width: 1000,
+          height: 1500,
+          titleIdentityVerified: true,
+        },
+      ],
+      movie,
+      DEFAULT_RENDER_PROFILE,
+    );
+    expect(ranked.primary?.url).toContain("voted-textless.jpg");
+
+    const landscapeRanked = rankArtworkCandidates(
+      [
+        {
+          source: "tmdb",
+          kind: "backdrop",
+          url: "https://image.tmdb.org/t/p/w1280/en-titled-bg.jpg",
+          language: "en",
+          isTextless: false,
+          voteCount: 5,
+          voteAverage: 6.5,
+          titleIdentityVerified: true,
+        },
+        {
+          source: "tmdb",
+          kind: "backdrop",
+          url: "https://image.tmdb.org/t/p/w1280/clean-bg.jpg",
+          language: null,
+          isTextless: true,
+          voteCount: 4,
+          voteAverage: 6.0,
+          titleIdentityVerified: true,
+        },
+      ],
+      movie,
+      { ...DEFAULT_RENDER_PROFILE, shape: "landscape", useOriginalArt: true },
+    );
+    expect(landscapeRanked.primary?.url).toContain("clean-bg.jpg");
+  });
+
+  it("chains Kitsu mappings dynamically to AniList and verified TMDB anime entries while guarding sequels", async () => {
+    __resetAniListCooldownForTest();
+    const mockFetch = async (url: URL) => {
+      if (url.hostname === "kitsu.app" && url.pathname === "/api/edge/anime/1") {
+        return Response.json({
+          data: {
+            id: "1",
+            attributes: {
+              canonicalTitle: "Cowboy Bebop",
+              titles: { ja_jp: "カウボーイビバップ" },
+              subtype: "TV",
+              startDate: "1998-04-03",
+              posterImage: { large: "https://media.kitsu.app/anime/poster_images/1/large.jpg" },
+            },
+          },
+          included: [
+            { type: "mappings", attributes: { externalSite: "thetvdb", externalId: "76885" } },
+            { type: "mappings", attributes: { externalSite: "anilist/anime", externalId: "1" } },
+          ],
+        });
+      }
+      if (url.hostname === "graphql.anilist.co") {
+        return Response.json({
+          data: {
+            Media: {
+              id: 1,
+              format: "TV",
+              title: { english: "Cowboy Bebop", romaji: "Cowboy Bebop" },
+              startDate: { year: 1998, month: 4, day: 3 },
+              coverImage: { extraLarge: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/1.jpg" },
+              relations: { edges: [] },
+            },
+          },
+        });
+      }
+      if (url.hostname === "api.themoviedb.org" && url.pathname === "/3/search/tv") {
+        return Response.json({
+          results: [
+            {
+              id: 30991,
+              name: "Cowboy Bebop",
+              original_name: "カウボーイビバップ",
+              original_language: "ja",
+              first_air_date: "1998-04-03",
+              genre_ids: [16, 10759],
+            },
+          ],
+        });
+      }
+      if (url.hostname === "api.themoviedb.org" && url.pathname === "/3/tv/30991") {
+        return Response.json({
+          id: 30991,
+          name: "Cowboy Bebop",
+          original_language: "ja",
+          first_air_date: "1998-04-03",
+          genres: [{ id: 16 }],
+          images: {
+            posters: [{ file_path: "/bebop-clean.jpg", iso_639_1: null, vote_count: 6, vote_average: 6.2 }],
+            logos: [{ file_path: "/bebop-logo.png", iso_639_1: "en", width: 500, height: 150 }],
+          },
+        });
+      }
+      return new Response("Not Found", { status: 404 });
+    };
+
+    const bebop = resolveBaseIdentity({ id: "kitsu:1", type: "anime" })!;
+    const out = await resolveArtworkForIdentity(
+      mockFetch,
+      bebop,
+      DEFAULT_RENDER_PROFILE,
+      { tmdbApiKey: "t-key" },
+    );
+
+    expect(out.providerStatuses.kitsu).toBe("ok");
+    expect(out.providerStatuses.anilist).toBe("ok");
+    expect(out.providerStatuses.tmdb).toBe("ok");
+    expect(out.selected?.url).toContain("bebop-clean.jpg");
+    expect(out.logos.length).toBeGreaterThan(0);
   });
 });

@@ -96,11 +96,33 @@ export function validateMappingCandidate(
     };
   }
 
-  // Never let explicit IMDb, TMDB, or TVDB conflicts override native identity.
+  const expectedTmdbId =
+    identity.contentType === "movie"
+      ? identity.externalIds.tmdbMovieId
+      : identity.externalIds.tmdbTvId;
+  const expectedTvdbId =
+    identity.contentType === "movie"
+      ? identity.externalIds.tvdbMovieId
+      : identity.externalIds.tvdbSeriesId;
+
+  // Allow parent-series IMDb/year drift when verified multi-season parent series metadata (TMDB/TVDB)
+  // explicitly matches the mapped parent TMDB/TVDB ID and target season > 1 (e.g. Bleach TYBW sharing parent 30984/74796).
+  const isVerifiedLaterSeasonParent =
+    (candidate.source === "tvdb" || candidate.source === "tmdb") &&
+    candidate.tvdbSeason !== undefined &&
+    candidate.tvdbSeason > 1 &&
+    identity.seasonNumber !== undefined &&
+    identity.seasonNumber > 1 &&
+    ((expectedTvdbId !== undefined && candidate.tvdbId === expectedTvdbId) ||
+      (expectedTmdbId !== undefined && candidate.tmdbId === expectedTmdbId));
+
+  // Never let explicit IMDb, TMDB, or TVDB conflicts override native identity,
+  // except parent-series IMDb IDs on corroborated multi-season TMDB/TVDB parents.
   if (
     identity.externalIds.imdbId &&
     candidate.imdbId &&
-    identity.externalIds.imdbId !== candidate.imdbId
+    identity.externalIds.imdbId !== candidate.imdbId &&
+    !isVerifiedLaterSeasonParent
   ) {
     return {
       accepted: false,
@@ -109,10 +131,6 @@ export function validateMappingCandidate(
     };
   }
 
-  const expectedTmdbId =
-    identity.contentType === "movie"
-      ? identity.externalIds.tmdbMovieId
-      : identity.externalIds.tmdbTvId;
   if (expectedTmdbId !== undefined && candidate.tmdbId !== undefined && expectedTmdbId !== candidate.tmdbId) {
     return {
       accepted: false,
@@ -121,10 +139,6 @@ export function validateMappingCandidate(
     };
   }
 
-  const expectedTvdbId =
-    identity.contentType === "movie"
-      ? identity.externalIds.tvdbMovieId
-      : identity.externalIds.tvdbSeriesId;
   if (expectedTvdbId !== undefined && candidate.tvdbId !== undefined && expectedTvdbId !== candidate.tvdbId) {
     return {
       accepted: false,
@@ -147,16 +161,6 @@ export function validateMappingCandidate(
       confidence: "conflicting",
     };
   }
-
-  // Allow release year/date drift ONLY for verified multi-season parent series metadata (e.g. TVDB/TMDB S17 under 2004 parent).
-  const isVerifiedLaterSeasonParent =
-    (candidate.source === "tvdb" || candidate.source === "tmdb") &&
-    candidate.tvdbSeason !== undefined &&
-    candidate.tvdbSeason > 1 &&
-    identity.seasonNumber !== undefined &&
-    identity.seasonNumber > 1 &&
-    ((expectedTvdbId !== undefined && candidate.tvdbId === expectedTvdbId) ||
-      (expectedTmdbId !== undefined && candidate.tmdbId === expectedTmdbId));
 
   // Verify release date or release year alignment when both sides are known.
   if (identity.releaseDate && candidate.releaseDate) {

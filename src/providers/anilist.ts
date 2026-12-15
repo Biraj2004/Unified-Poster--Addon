@@ -14,6 +14,12 @@ query ($id: Int, $mal: Int) {
     averageScore
     coverImage { extraLarge large }
     bannerImage
+    relations {
+      edges {
+        relationType
+        node { id type format }
+      }
+    }
   }
 }
 `;
@@ -49,6 +55,12 @@ export async function fetchAniListArtwork(
         averageScore?: number;
         coverImage?: { extraLarge?: string; large?: string };
         bannerImage?: string;
+        relations?: {
+          edges?: ReadonlyArray<{
+            relationType?: string;
+            node?: { id?: number; type?: string; format?: string };
+          }>;
+        };
       };
     };
   }>(fetchFn, new URL(ANILIST_API_URL), {
@@ -89,10 +101,15 @@ export async function fetchAniListArtwork(
       url: media.bannerImage,
       language: null,
       isTextless: false,
-      isSeasonSpecific: true,
+      // Keep narrow AniList banners available as landscape fallback without hiding 16:9 clean backdrops.
+      isSeasonSpecific: false,
       titleIdentityVerified: true,
     });
   }
+
+  const hasPrequel = (media.relations?.edges ?? []).some(
+    (edge) => edge.relationType === "PREQUEL" && edge.node?.type === "ANIME",
+  );
 
   const pad2 = (n?: number) => (n ? String(n).padStart(2, "0") : undefined);
   const start = media.startDate;
@@ -127,6 +144,7 @@ export async function fetchAniListArtwork(
       releaseDate,
       anilistId: media.id,
       malId: media.idMal ?? undefined,
+      hasPrequel,
       artworks,
       ...(typeof media.averageScore === "number" && media.averageScore > 0
         ? { rating: { source: "anilist", value: media.averageScore } }

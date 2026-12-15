@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { rankArtworkCandidates } from "../../src/artwork/rank.ts";
+import { DEFAULT_RENDER_PROFILE } from "../../src/config/schema.ts";
 import {
   analyzeAnimeScope,
   areCrossRouteIdentitiesEquivalent,
@@ -354,5 +356,64 @@ describe("Stage 2 canonical identity, anime parity, and negative collision guard
     );
     expect(ambiguous.confidence).toBe("ambiguous");
     expect(ambiguous.externalIds.tmdbTvId).toBeUndefined();
+  });
+
+  it("allows corroborated multi-season TMDB/TVDB parent metadata on Bleach TYBW and ranks Season 1 textless art above titled Season 1 stills", () => {
+    const tybw = enrichIdentityWithCrosswalk(
+      resolveBaseIdentity({ id: "kitsu:43078", type: "anime" })!,
+      index,
+    );
+    expect(
+      validateMappingCandidate(tybw, {
+        source: "tmdb",
+        mediaType: "series",
+        isAnime: true,
+        imdbId: "tt0434665",
+        tmdbId: 30984,
+        tvdbId: 74796,
+        releaseYear: 2004,
+        seasonNumber: 17,
+        tvdbSeason: 17,
+      }).accepted,
+    ).toBe(true);
+
+    const bleachS1 = enrichIdentityWithCrosswalk(
+      resolveBaseIdentity({ id: "kitsu:244", type: "anime" })!,
+      index,
+    );
+    const rankedS1 = rankArtworkCandidates(
+      [
+        {
+          source: "tmdb",
+          kind: "poster",
+          url: "https://image.tmdb.org/t/p/w780/s1-titled.jpg",
+          language: "en",
+          isTextless: false,
+          isSeasonSpecific: true,
+          seasonNumber: 1,
+          voteCount: 24,
+          voteAverage: 6.4,
+          width: 780,
+          height: 1170,
+          titleIdentityVerified: true,
+        },
+        {
+          source: "tmdb",
+          kind: "poster",
+          url: "https://image.tmdb.org/t/p/w780/series-textless.jpg",
+          language: null,
+          isTextless: true,
+          isSeasonSpecific: false,
+          voteCount: 8,
+          voteAverage: 6.3,
+          width: 780,
+          height: 1170,
+          titleIdentityVerified: true,
+        },
+      ],
+      bleachS1,
+      DEFAULT_RENDER_PROFILE,
+    );
+    expect(rankedS1.primary?.url).toContain("series-textless.jpg");
   });
 });

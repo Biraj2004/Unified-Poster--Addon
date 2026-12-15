@@ -28,6 +28,11 @@ interface TmdbDetailsResponse {
     readonly imdb_id?: string | null;
     readonly tvdb_id?: number | null;
   };
+  readonly seasons?: ReadonlyArray<{
+    readonly season_number?: number;
+    readonly air_date?: string | null;
+    readonly episode_count?: number;
+  }>;
   readonly images?: {
     readonly posters?: readonly TmdbImageRow[];
     readonly backdrops?: readonly TmdbImageRow[];
@@ -100,7 +105,13 @@ export async function fetchTmdbArtwork(
   apiKey: string | undefined,
   tmdbId: number,
   mediaType: "movie" | "series",
-  options: { seasonNumber?: number; episodeNumber?: number; signal?: AbortSignal } = {},
+  options: {
+    seasonNumber?: number;
+    episodeNumber?: number;
+    expectedReleaseYear?: number;
+    expectedReleaseDate?: string;
+    signal?: AbortSignal;
+  } = {},
 ): Promise<ProviderResult<NormalizedProviderTitleData>> {
   if (!apiKey) return { status: "skipped" };
   const tmdbKind = mediaType === "movie" ? "movie" : "tv";
@@ -126,9 +137,29 @@ export async function fetchTmdbArtwork(
     ...mapTmdbRows(d.images?.logos, "logo", "w500"),
   ];
 
-  // Fetch season-specific posters when seasonNumber is requested for TV.
-  if (mediaType === "series" && options.seasonNumber !== undefined) {
-    const seasonUrl = new URL(`${TMDB_API_BASE}/tv/${tmdbId}/season/${options.seasonNumber}/images`);
+  // Match TMDB season by release year when a multi-season anime did not specify a TMDB season number.
+  let effectiveSeason = options.seasonNumber;
+  if (
+    mediaType === "series" &&
+    effectiveSeason === undefined &&
+    options.expectedReleaseYear !== undefined &&
+    releaseYear !== undefined &&
+    Math.abs(options.expectedReleaseYear - releaseYear) > 1 &&
+    Array.isArray(d.seasons)
+  ) {
+    const yearMatches = d.seasons.filter((s) => {
+      if (typeof s.season_number !== "number" || s.season_number < 1 || !s.air_date) return false;
+      const sYear = Number(s.air_date.slice(0, 4));
+      return Number.isSafeInteger(sYear) && sYear === options.expectedReleaseYear;
+    });
+    if (yearMatches.length === 1 && yearMatches[0]?.season_number !== undefined) {
+      effectiveSeason = yearMatches[0].season_number;
+    }
+  }
+
+  // Fetch season-specific posters when seasonNumber is requested or uniquely resolved.
+  if (mediaType === "series" && effectiveSeason !== undefined) {
+    const seasonUrl = new URL(`${TMDB_API_BASE}/tv/${tmdbId}/season/${effectiveSeason}/images`);
     seasonUrl.searchParams.set("api_key", apiKey);
     const seasonRes = await fetchBoundedJson<{ posters?: readonly TmdbImageRow[] }>(
       fetchFn,
@@ -137,13 +168,13 @@ export async function fetchTmdbArtwork(
     );
     if (seasonRes.ok) {
       artworks.unshift(
-        ...mapTmdbRows(seasonRes.data.posters, "poster", "w780", options.seasonNumber),
+        ...mapTmdbRows(seasonRes.data.posters, "poster", "w780", effectiveSeason),
       );
     }
 
     if (options.episodeNumber !== undefined) {
       const epUrl = new URL(
-        `${TMDB_API_BASE}/tv/${tmdbId}/season/${options.seasonNumber}/episode/${options.episodeNumber}/images`,
+        `${TMDB_API_BASE}/tv/${tmdbId}/season/${effectiveSeason}/episode/${options.episodeNumber}/images`,
       );
       epUrl.searchParams.set("api_key", apiKey);
       const epRes = await fetchBoundedJson<{ stills?: readonly TmdbImageRow[] }>(
@@ -160,7 +191,7 @@ export async function fetchTmdbArtwork(
             url: `${TMDB_IMAGE_BASE}/w780${still.file_path}`,
             isTextless: true,
             isSeasonSpecific: true,
-            seasonNumber: options.seasonNumber,
+            seasonNumber: effectiveSeason,
             width: still.width,
             height: still.height,
             voteAverage: still.vote_average,
@@ -189,6 +220,7 @@ export async function fetchTmdbArtwork(
       imdbId: d.external_ids?.imdb_id ?? undefined,
       tmdbId,
       tvdbId: d.external_ids?.tvdb_id ?? undefined,
+      ...(effectiveSeason !== undefined ? { tmdbSeason: effectiveSeason } : {}),
       artworks,
       ...(typeof d.vote_average === "number" && d.vote_average > 0
         ? { rating: { source: "tmdb", value: d.vote_average * 10 } }

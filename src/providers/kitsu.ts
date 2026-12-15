@@ -42,6 +42,7 @@ export async function fetchKitsuArtwork(
   if (!attrs) return { status: "not_found" };
 
   let tvdbId: number | undefined;
+  let tvdbSeason: number | undefined;
   let malId: number | undefined;
   let anilistId: number | undefined;
   for (const inc of res.data.included ?? []) {
@@ -49,9 +50,13 @@ export async function fetchKitsuArtwork(
     const site = inc.attributes.externalSite;
     const ext = inc.attributes.externalId;
     if (!site || !ext) continue;
-    if (site === "thetvdb/series" && /^\d+$/.test(ext)) tvdbId ??= Number(ext);
-    if (site === "thetvdb" && /^\d+\/\d+$/.test(ext)) {
-      tvdbId ??= Number(ext.split("/")[0]);
+    if ((site === "thetvdb/series" || site === "thetvdb") && /^\d+$/.test(ext)) {
+      tvdbId ??= Number(ext);
+    }
+    if (site === "thetvdb" && /^(\d+)\/(\d+)$/.test(ext)) {
+      const parts = ext.split("/");
+      tvdbId ??= Number(parts[0]);
+      tvdbSeason ??= Number(parts[1]);
     }
     if (site === "myanimelist/anime" && /^\d+$/.test(ext)) malId ??= Number(ext);
     if (site === "anilist/anime" && /^\d+$/.test(ext)) anilistId ??= Number(ext);
@@ -78,7 +83,8 @@ export async function fetchKitsuArtwork(
       url: coverUrl,
       language: null,
       isTextless: false,
-      isSeasonSpecific: true,
+      // Kitsu coverImage is a narrow banner (approx. 4:1); keep as fallback without starving 16:9 clean backdrops.
+      isSeasonSpecific: false,
       titleIdentityVerified: true,
     });
   }
@@ -112,6 +118,7 @@ export async function fetchKitsuArtwork(
       releaseYear,
       releaseDate: attrs.startDate?.slice(0, 10),
       tvdbId,
+      tvdbSeason,
       kitsuId,
       anilistId,
       malId,

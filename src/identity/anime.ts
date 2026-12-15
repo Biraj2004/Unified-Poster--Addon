@@ -145,6 +145,7 @@ export function enrichIdentityWithCrosswalk(
       ...(rec.tvdbId && !identity.externalIds.tvdbSeriesId ? { tvdbSeriesId: rec.tvdbId } : {}),
       ...(rec.tvdbSeason !== undefined ? { tvdbSeason: rec.tvdbSeason } : {}),
       ...(rec.tvdbEpisodeOffset !== undefined ? { tvdbEpisodeOffset: rec.tvdbEpisodeOffset } : {}),
+      ...(rec.tmdbSeason !== undefined ? { tmdbSeason: rec.tmdbSeason } : {}),
       ...(rec.kitsuId && !identity.externalIds.kitsuId ? { kitsuId: rec.kitsuId } : {}),
       ...(rec.anilistId && !identity.externalIds.anilistId ? { anilistId: rec.anilistId } : {}),
       ...(rec.malId && !identity.externalIds.malId ? { malId: rec.malId } : {}),
