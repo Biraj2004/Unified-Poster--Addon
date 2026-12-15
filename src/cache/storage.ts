@@ -1,5 +1,7 @@
 export interface StoredArtworkObject {
-  readonly bytes: Uint8Array;
+  readonly body: ReadableStream<Uint8Array> | Uint8Array | null;
+  readonly bytes?: Uint8Array;
+  readonly size: number;
   readonly contentType: string;
   readonly etag: string;
   readonly createdAtMs: number;
@@ -19,18 +21,52 @@ export interface StoreArtworkOptions {
 export async function readR2Artwork(
   bucket: R2Bucket | undefined,
   key: string,
+  options: { readonly headOnly?: boolean } = {},
 ): Promise<StoredArtworkObject | undefined> {
   if (!bucket) return undefined;
   try {
+    if (options.headOnly) {
+      const head = await bucket.head(key);
+      if (!head || head.size === 0) return undefined;
+      const meta = head.customMetadata ?? {};
+      const createdAtMs = meta.createdAtMs ? Number(meta.createdAtMs) : head.uploaded.getTime();
+      return {
+        body: null,
+        size: head.size,
+        contentType: head.httpMetadata?.contentType ?? meta.contentType ?? "image/webp",
+        etag: head.httpEtag,
+        createdAtMs: Number.isFinite(createdAtMs) ? createdAtMs : Date.now(),
+        sourceFingerprint: meta.sourceFingerprint,
+        visibleRating: meta.visibleRating,
+      };
+    }
+
     const obj = await bucket.get(key);
     if (!obj) return undefined;
-    const buf = new Uint8Array(await obj.arrayBuffer());
-    if (buf.byteLength === 0) return undefined;
+    if (typeof obj.size === "number" && obj.size === 0) return undefined;
     const meta = obj.customMetadata ?? {};
     const createdAtMs = meta.createdAtMs ? Number(meta.createdAtMs) : obj.uploaded.getTime();
+    const contentType = obj.httpMetadata?.contentType ?? meta.contentType ?? "image/webp";
+
+    if (obj.body) {
+      return {
+        body: obj.body,
+        size: obj.size,
+        contentType,
+        etag: obj.httpEtag,
+        createdAtMs: Number.isFinite(createdAtMs) ? createdAtMs : Date.now(),
+        sourceFingerprint: meta.sourceFingerprint,
+        visibleRating: meta.visibleRating,
+      };
+    }
+
+    const buf = new Uint8Array(await obj.arrayBuffer());
+    if (buf.byteLength === 0) return undefined;
     return {
+      body: buf,
       bytes: buf,
-      contentType: obj.httpMetadata?.contentType ?? meta.contentType ?? "image/webp",
+      size: buf.byteLength,
+      contentType,
       etag: obj.httpEtag,
       createdAtMs: Number.isFinite(createdAtMs) ? createdAtMs : Date.now(),
       sourceFingerprint: meta.sourceFingerprint,

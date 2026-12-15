@@ -83,7 +83,18 @@ export async function fetchKitsuArtwork(
     });
   }
 
-  const mediaType = attrs.subtype?.toLowerCase() === "movie" ? "movie" : "series";
+  const subtype = attrs.subtype?.toLowerCase();
+  const mediaType = subtype === "movie" ? "movie" : "series";
+  const contentKind =
+    subtype === "movie"
+      ? "anime_movie"
+      : subtype === "ova"
+        ? "ova"
+        : subtype === "ona"
+          ? "ona"
+          : subtype === "special"
+            ? "special"
+            : "anime_series";
   const releaseYear =
     attrs.startDate && /^\d{4}/.test(attrs.startDate) ? Number(attrs.startDate.slice(0, 4)) : undefined;
   const ratingVal = attrs.averageRating ? Number(attrs.averageRating) : NaN;
@@ -93,6 +104,8 @@ export async function fetchKitsuArtwork(
     data: {
       source: "kitsu",
       mediaType,
+      contentKind,
+      isAnime: true,
       title: attrs.canonicalTitle,
       originalTitle: attrs.titles?.ja_jp,
       originalLanguage: "ja",

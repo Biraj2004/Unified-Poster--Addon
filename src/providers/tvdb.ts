@@ -1,3 +1,4 @@
+import { sha256Hex } from "../render/validate.ts";
 import { fetchBoundedJson, type UpstreamFetch } from "../shared/http.ts";
 import type { ArtworkCandidate, NormalizedProviderTitleData, ProviderResult } from "./types.ts";
 
@@ -43,19 +44,26 @@ interface TvdbTokenState {
   acquiredAtMs: number;
 }
 
-let cachedToken: TvdbTokenState | undefined;
-let loginInflight: Promise<string | undefined> | undefined;
+// Per-API-key token cache so tenant credentials never leak across tenants in the same isolate.
+const tokenCacheByKeyDigest = new Map<string, TvdbTokenState>();
+const loginInflightByKeyDigest = new Map<string, Promise<string | undefined>>();
 
 async function getTvdbToken(
   fetchFn: UpstreamFetch,
   apiKey: string,
   signal?: AbortSignal,
-): Promise<string | undefined> {
-  if (cachedToken && Date.now() - cachedToken.acquiredAtMs < 20 * 86_400_000) {
-    return cachedToken.token;
+): Promise<{ readonly token: string; readonly keyDigest: string } | undefined> {
+  const keyDigest = await sha256Hex(apiKey);
+  const cached = tokenCacheByKeyDigest.get(keyDigest);
+  if (cached && Date.now() - cached.acquiredAtMs < 20 * 86_400_000) {
+    return { token: cached.token, keyDigest };
   }
-  if (loginInflight) return loginInflight;
-  loginInflight = (async () => {
+  const existing = loginInflightByKeyDigest.get(keyDigest);
+  if (existing) {
+    const token = await existing;
+    return token ? { token, keyDigest } : undefined;
+  }
+  const pending = (async () => {
     const res = await fetchBoundedJson<{ data?: { token?: string } }>(
       fetchFn,
       new URL(`${TVDB_API_BASE}/login`),
@@ -68,19 +76,26 @@ async function getTvdbToken(
       },
     );
     if (!res.ok || !res.data.data?.token) return undefined;
-    cachedToken = { token: res.data.data.token, acquiredAtMs: Date.now() };
-    return cachedToken.token;
+    const entry: TvdbTokenState = { token: res.data.data.token, acquiredAtMs: Date.now() };
+    if (tokenCacheByKeyDigest.size > 64) {
+      const oldest = tokenCacheByKeyDigest.keys().next().value;
+      if (oldest) tokenCacheByKeyDigest.delete(oldest);
+    }
+    tokenCacheByKeyDigest.set(keyDigest, entry);
+    return entry.token;
   })();
+  loginInflightByKeyDigest.set(keyDigest, pending);
   try {
-    return await loginInflight;
+    const token = await pending;
+    return token ? { token, keyDigest } : undefined;
   } finally {
-    loginInflight = undefined;
+    loginInflightByKeyDigest.delete(keyDigest);
   }
 }
 
 export function __resetTvdbTokenCacheForTest(): void {
-  cachedToken = undefined;
-  loginInflight = undefined;
+  tokenCacheByKeyDigest.clear();
+  loginInflightByKeyDigest.clear();
 }
 
 interface TvdbArtworkItem {
@@ -136,8 +151,8 @@ export async function fetchTvdbArtwork(
   options: { seasonNumber?: number; signal?: AbortSignal } = {},
 ): Promise<ProviderResult<NormalizedProviderTitleData>> {
   if (!apiKey) return { status: "skipped" };
-  const token = await getTvdbToken(fetchFn, apiKey, options.signal);
-  if (!token) return { status: "auth_error" };
+  const auth = await getTvdbToken(fetchFn, apiKey, options.signal);
+  if (!auth) return { status: "auth_error" };
 
   const endpoint =
     mediaType === "movie"
@@ -153,13 +168,14 @@ export async function fetchTvdbArtwork(
       seasons?: readonly TvdbSeasonSummary[];
     };
   }>(fetchFn, new URL(endpoint), {
-    headers: { authorization: `Bearer ${token}` },
+    headers: { authorization: `Bearer ${auth.token}` },
     timeoutMs: 2600,
+    maxBytes: 4_194_304,
     signal: options.signal,
   });
 
   if (!res.ok) {
-    if (res.status === "auth_error") cachedToken = undefined;
+    if (res.status === "auth_error") tokenCacheByKeyDigest.delete(auth.keyDigest);
     return { status: res.status, retryAfterSec: res.retryAfterSec };
   }
 

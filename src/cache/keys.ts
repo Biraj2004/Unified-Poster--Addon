@@ -12,6 +12,7 @@ export interface ArtworkCacheKeyInput {
   readonly sourceFingerprint?: string;
   readonly logoFingerprint?: string;
   readonly visibleRating?: string;
+  readonly ratingWeightsSpec?: string;
   readonly tenantScope?: string;
 }
 
@@ -63,6 +64,7 @@ export async function buildArtworkCacheKeys(input: ArtworkCacheKeyInput): Promis
       input.sourceFingerprint ?? "",
       input.logoFingerprint ?? "",
       input.visibleRating ?? "",
+      input.ratingWeightsSpec ?? "",
     ]),
   );
 
@@ -75,7 +77,7 @@ export async function buildArtworkCacheKeys(input: ArtworkCacheKeyInput): Promis
 
   return {
     primaryKey: `art/${RENDERER_COMPAT_VERSION}/${MAPPING_SCHEMA_VERSION}/${scopePrefix}/${keyDigest}.${ext}`,
-    lkgKey: `lkg/${RENDERER_COMPAT_VERSION}/${MAPPING_SCHEMA_VERSION}/${scopePrefix}/${input.identity.titleKey.replaceAll(":", "_")}/${input.profile.shape}.${ext}`,
+    lkgKey: `lkg/${RENDERER_COMPAT_VERSION}/${MAPPING_SCHEMA_VERSION}/${scopePrefix}/${input.identity.titleKey.replaceAll(":", "_")}/${input.profile.shape}/${input.profile.preset}/${input.profile.outputLanguage}.${ext}`,
     edgeCachePath: `https://cache.unifiedposter.internal/${RENDERER_COMPAT_VERSION}/${scopePrefix}/${keyDigest}.${ext}`,
     profileDigest,
   };

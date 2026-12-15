@@ -1,4 +1,4 @@
-import { validateExternalHttpsUrl } from "../shared/http.ts";
+import { TRUSTED_ARTWORK_HOSTS, validateExternalHttpsUrl } from "../shared/http.ts";
 
 export interface FallbackDecision {
   readonly type: "redirect" | "error";
@@ -16,7 +16,8 @@ export function selectSafeFallback(options: {
   readonly reason: string;
 }): FallbackDecision {
   if (options.trustedFallbackUrl) {
-    const parsed = validateExternalHttpsUrl(options.trustedFallbackUrl, options.allowedHosts);
+    const allowed = options.allowedHosts ?? TRUSTED_ARTWORK_HOSTS;
+    const parsed = validateExternalHttpsUrl(options.trustedFallbackUrl, allowed);
     if (parsed && parsed.origin !== options.selfOrigin) {
       return {
         type: "redirect",

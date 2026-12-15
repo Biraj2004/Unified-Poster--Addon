@@ -8,7 +8,7 @@ import { readR2Artwork, writeR2Artwork } from "../cache/storage.ts";
 import { normalizeEnvConfig, normalizeRenderProfile } from "../config/normalize.ts";
 import { computeWeightedRating, parseWeightSpec } from "../enrichment/ratings.ts";
 import { enrichIdentityWithCrosswalk } from "../identity/anime.ts";
-import type { AnimeCrosswalkIndex } from "../identity/mappings.ts";
+import { DEFAULT_ANIME_CROSSWALK, type AnimeCrosswalkIndex } from "../identity/mappings.ts";
 import { resolveBaseIdentity } from "../identity/resolve.ts";
 import { resolveLogoSelection } from "../logos/resolve.ts";
 import { fetchMdbListRatings } from "../providers/mdblist.ts";
@@ -17,6 +17,16 @@ import { validateRenderedImage } from "../render/validate.ts";
 import { isolateResourceTracker } from "../resources/accounting.ts";
 import { evaluateRenderAdmission } from "../resources/admission.ts";
 import { fetchBoundedRaster, validateExternalHttpsUrl, type UpstreamFetch } from "../shared/http.ts";
+import { logArtworkEvent } from "../shared/logging.ts";
+
+export interface ArtworkRouteDeps {
+  readonly env: Record<string, unknown>;
+  readonly fetchFn: UpstreamFetch;
+  readonly credentials: ProviderCredentials;
+  readonly crosswalkIndex?: AnimeCrosswalkIndex;
+  readonly ctx?: ExecutionContext;
+  readonly tenantScope?: string;
+}
 
 export interface ArtworkRouteDeps {
   readonly env: Record<string, unknown>;
@@ -73,7 +83,7 @@ export async function handleArtworkRequest(
   }
 
   const baseIdentity = resolveBaseIdentity({
-    id: url.searchParams.get("id") ?? url.searchParams.get("stremio_id"),
+    id: url.searchParams.get("id") || url.searchParams.get("stremio_id"),
     type: url.searchParams.get("type") ?? "movie",
     imdbId: url.searchParams.get("imdb_id"),
     tmdbId: url.searchParams.get("tmdb_id"),
@@ -95,9 +105,10 @@ export async function handleArtworkRequest(
     });
   }
 
-  const identity = deps.crosswalkIndex
-    ? enrichIdentityWithCrosswalk(baseIdentity, deps.crosswalkIndex)
-    : baseIdentity;
+  const identity = enrichIdentityWithCrosswalk(
+    baseIdentity,
+    deps.crosswalkIndex ?? DEFAULT_ANIME_CROSSWALK,
+  );
 
   const trustedFb = url.searchParams.get("fb");
   const fallbackOnFailure = (permanent: boolean, reason: string): Response => {
@@ -133,29 +144,39 @@ export async function handleArtworkRequest(
   const freshness = getFreshnessPolicy(profile.shape, {
     hasDynamicRating: profile.portraitShowRating || (profile.shape === "landscape" && profile.landscapeShowBadge),
   });
+  const isTenantScoped = Boolean(deps.tenantScope);
+  const visibility = isTenantScoped ? "private" : "public";
+  const mwSpec = url.searchParams.get("mw") ?? "";
+  const twSpec = url.searchParams.get("tw") ?? "";
+  const rdmSpec = url.searchParams.get("rdm") ?? "";
+  const ratingWeightsSpec = mwSpec || twSpec || rdmSpec ? `${mwSpec}|${twSpec}|${rdmSpec}` : undefined;
 
   const preliminaryKeys = await buildArtworkCacheKeys({
     identity,
     profile,
+    ratingWeightsSpec,
     tenantScope: deps.tenantScope,
   });
 
-  // L1 edge cache fast-path
-  const edgeHit = await readEdgeCache(preliminaryKeys.edgeCachePath);
-  if (edgeHit) {
-    if (request.method === "HEAD") {
-      await edgeHit.body?.cancel().catch(() => undefined);
-      return new Response(null, { status: edgeHit.status, headers: edgeHit.headers });
+  // L1 edge cache fast-path (shared only for public requests)
+  if (!isTenantScoped) {
+    const edgeHit = await readEdgeCache(preliminaryKeys.edgeCachePath);
+    if (edgeHit) {
+      if (request.method === "HEAD") {
+        await edgeHit.body?.cancel().catch(() => undefined);
+        return new Response(null, { status: edgeHit.status, headers: edgeHit.headers });
+      }
+      return edgeHit;
     }
-    return edgeHit;
   }
 
+  const isHead = request.method === "HEAD";
   const bucket = deps.env.ARTWORK_BUCKET as R2Bucket | undefined;
-  const r2Hit = await readR2Artwork(bucket, preliminaryKeys.primaryKey);
+  const r2Hit = await readR2Artwork(bucket, preliminaryKeys.primaryKey, { headOnly: isHead });
   if (bucket) isolateResourceTracker.recordR2ClassB(1);
   if (r2Hit && shouldSkipRegeneration(r2Hit, {}, freshness.r2MaxAgeMs)) {
-    const cacheHeader = `public, max-age=${freshness.edgeMaxAgeSec}, stale-while-revalidate=${freshness.staleWhileRevalidateSec}`;
-    const res = new Response(request.method === "HEAD" ? null : r2Hit.bytes, {
+    const cacheHeader = `${visibility}, max-age=${freshness.edgeMaxAgeSec}, stale-while-revalidate=${freshness.staleWhileRevalidateSec}`;
+    const res = new Response(isHead ? null : r2Hit.body, {
       status: 200,
       headers: artworkResponseHeaders({
         "content-type": r2Hit.contentType,
@@ -164,31 +185,46 @@ export async function handleArtworkRequest(
         "x-unifiedposter-cache": "R2_HIT",
       }),
     });
-    writeEdgeCache(preliminaryKeys.edgeCachePath, res, deps.ctx);
+    if (!isTenantScoped && !isHead) {
+      writeEdgeCache(preliminaryKeys.edgeCachePath, res, deps.ctx);
+    }
     return res;
   }
 
   // Quota admission check before any upstream fanout or Images transformation.
+  const estimatedTransformCost =
+    profile.portraitShowRating || profile.shape === "landscape" ? 5 : 3;
   const admission = evaluateRenderAdmission(
     isolateResourceTracker.snapshot(),
     runtime.budgets,
     "foreground",
-    3,
+    estimatedTransformCost,
   );
   if (!admission.admitted) {
-    const lkgHit = await readR2Artwork(bucket, preliminaryKeys.lkgKey);
-    if (bucket) isolateResourceTracker.recordR2ClassB(1);
+    const canReadLkg =
+      bucket &&
+      isolateResourceTracker.snapshot().monthlyR2ClassB < runtime.budgets.maxMonthlyR2ClassB;
+    const lkgHit = canReadLkg
+      ? await readR2Artwork(bucket, preliminaryKeys.lkgKey, { headOnly: isHead })
+      : undefined;
+    if (canReadLkg) isolateResourceTracker.recordR2ClassB(1);
     if (lkgHit) {
-      return new Response(request.method === "HEAD" ? null : lkgHit.bytes, {
+      return new Response(isHead ? null : lkgHit.body, {
         status: 200,
         headers: artworkResponseHeaders({
           "content-type": lkgHit.contentType,
-          "cache-control": "public, max-age=3600",
+          "cache-control": `${visibility}, max-age=3600`,
           "x-unifiedposter-cache": "LKG_HIT",
           "x-unifiedposter-admission": admission.reason,
         }),
       });
     }
+    logArtworkEvent({
+      event: "artwork_admission_denied",
+      shape: profile.shape,
+      fallbackReason: admission.reason,
+      status: 503,
+    });
     return fallbackOnFailure(false, admission.reason);
   }
 
@@ -223,7 +259,13 @@ export async function handleArtworkRequest(
       };
     }
 
-    const logoDecision = resolveLogoSelection(art.logos, identity, profile, {
+    const enrichedLogoIdentity = {
+      ...identity,
+      originalLanguage: art.originalLanguage ?? identity.originalLanguage,
+      releaseYear: art.releaseYear ?? identity.releaseYear,
+    };
+
+    const logoDecision = resolveLogoSelection(art.logos, enrichedLogoIdentity, profile, {
       selectedArtwork: art.selected,
     });
 
@@ -273,8 +315,10 @@ export async function handleArtworkRequest(
     }
 
     const seasonLabel =
-      identity.isAnime && identity.seasonNumber && identity.seasonNumber > 1
-        ? `S${identity.seasonNumber}`
+      identity.isAnime &&
+      ((identity.seasonNumber !== undefined && identity.seasonNumber > 1) ||
+        (identity.courNumber !== undefined && identity.courNumber > 1))
+        ? `S${identity.seasonNumber ?? 1}${identity.courNumber && identity.courNumber > 1 ? `P${identity.courNumber}` : ""}`
         : undefined;
 
     const images = deps.env.IMAGES as ImagesBinding | undefined;
@@ -290,55 +334,72 @@ export async function handleArtworkRequest(
         sourceUrl: art.selected.url,
         ratingLabel,
         transforms: 0,
+        usedImagesBinding: false,
       };
     }
 
-    const composed = await composeArtwork(images, {
-      profile,
-      baseBytes: baseFetched.bytes,
-      logoBytes,
-      logoDimensions: logoDims,
-      ratingLabel,
-      seasonLabel,
-      allowOverlays: !admission.simplifyOverlays,
-    });
-    isolateResourceTracker.recordTransforms(composed.rendered.estimatedTransforms);
+    try {
+      const composed = await composeArtwork(images, {
+        profile,
+        baseBytes: baseFetched.bytes,
+        logoBytes,
+        logoDimensions: logoDims,
+        ratingLabel,
+        seasonLabel,
+        allowOverlays: !admission.simplifyOverlays,
+      });
+      isolateResourceTracker.recordTransforms(composed.rendered.estimatedTransforms);
 
-    return {
-      ok: true as const,
-      bytes: composed.rendered.bytes,
-      contentType: composed.rendered.contentType,
-      sourceUrl: art.selected.url,
-      ratingLabel,
-      transforms: composed.rendered.estimatedTransforms,
-    };
+      return {
+        ok: true as const,
+        bytes: composed.rendered.bytes,
+        contentType: composed.rendered.contentType,
+        sourceUrl: art.selected.url,
+        ratingLabel,
+        transforms: composed.rendered.estimatedTransforms,
+        usedImagesBinding: true,
+      };
+    } catch {
+      isolateResourceTracker.markDegraded(true);
+      return { ok: false as const, permanent: false, reason: "images_render_failed" };
+    }
   });
 
   if (!coalesced.value.ok) {
-    const lkgHit = await readR2Artwork(bucket, preliminaryKeys.lkgKey);
-    if (bucket) isolateResourceTracker.recordR2ClassB(1);
+    const canReadLkg =
+      bucket &&
+      isolateResourceTracker.snapshot().monthlyR2ClassB < runtime.budgets.maxMonthlyR2ClassB;
+    const lkgHit = canReadLkg
+      ? await readR2Artwork(bucket, preliminaryKeys.lkgKey, { headOnly: isHead })
+      : undefined;
+    if (canReadLkg) isolateResourceTracker.recordR2ClassB(1);
     if (lkgHit) {
-      return new Response(request.method === "HEAD" ? null : lkgHit.bytes, {
+      return new Response(isHead ? null : lkgHit.body, {
         status: 200,
         headers: artworkResponseHeaders({
           "content-type": lkgHit.contentType,
-          "cache-control": "public, max-age=3600",
+          "cache-control": `${visibility}, max-age=3600`,
           "x-unifiedposter-cache": "LKG_HIT",
           "x-unifiedposter-fallback": coalesced.value.reason,
         }),
       });
     }
+    logArtworkEvent({
+      event: "artwork_fallback",
+      shape: profile.shape,
+      fallbackReason: coalesced.value.reason,
+    });
     return fallbackOnFailure(coalesced.value.permanent, coalesced.value.reason);
   }
 
-  const cacheControl = `public, max-age=${freshness.edgeMaxAgeSec}, stale-while-revalidate=${freshness.staleWhileRevalidateSec}`;
+  const cacheControl = `${visibility}, max-age=${freshness.edgeMaxAgeSec}, stale-while-revalidate=${freshness.staleWhileRevalidateSec}`;
   if (admission.allowR2Write && bucket && !coalesced.coalesced) {
     const writeTask = writeR2Artwork(bucket, preliminaryKeys.primaryKey, coalesced.value.bytes, {
       contentType: coalesced.value.contentType,
       cacheControl,
       sourceFingerprint: coalesced.value.sourceUrl,
       visibleRating: coalesced.value.ratingLabel,
-      writeLkg: true,
+      writeLkg: coalesced.value.usedImagesBinding && !admission.simplifyOverlays,
       lkgKey: preliminaryKeys.lkgKey,
     }).then((r) => {
       isolateResourceTracker.recordR2ClassA(r.writes, coalesced.value.ok ? coalesced.value.bytes.byteLength * r.writes : 0);
@@ -347,7 +408,7 @@ export async function handleArtworkRequest(
     else await writeTask;
   }
 
-  const response = new Response(request.method === "HEAD" ? null : coalesced.value.bytes, {
+  const response = new Response(isHead ? null : coalesced.value.bytes, {
     status: 200,
     headers: artworkResponseHeaders({
       "content-type": coalesced.value.contentType,
@@ -356,6 +417,8 @@ export async function handleArtworkRequest(
       "x-unifiedposter-transforms": String(coalesced.value.transforms),
     }),
   });
-  writeEdgeCache(preliminaryKeys.edgeCachePath, response, deps.ctx);
+  if (!isTenantScoped && !isHead) {
+    writeEdgeCache(preliminaryKeys.edgeCachePath, response, deps.ctx);
+  }
   return response;
 }

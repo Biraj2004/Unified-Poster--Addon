@@ -1,5 +1,6 @@
 import type { ProviderCredentials } from "./artwork/resolve.ts";
 import { normalizeEnvConfig } from "./config/normalize.ts";
+import { DEFAULT_ANIME_CROSSWALK } from "./identity/mappings.ts";
 import { buildIntegrationTemplates } from "./integrations/templates.ts";
 import { isolateResourceTracker } from "./resources/accounting.ts";
 import { evaluateQuotaTier } from "./resources/budgets.ts";
@@ -92,6 +93,7 @@ export async function routeRequest(
         headers: {
           "content-type": "application/json; charset=utf-8",
           "cache-control": "private, no-store",
+          "x-content-type-options": "nosniff",
         },
       },
     );
@@ -143,6 +145,7 @@ export async function routeRequest(
         headers: {
           "content-type": "application/json; charset=utf-8",
           "cache-control": "private, no-store",
+          "x-content-type-options": "nosniff",
         },
       },
     );
@@ -196,31 +199,43 @@ export async function routeRequest(
         }
         effectiveUrl = merged;
       }
-    } else if (url.searchParams.has("sig")) {
-      if (!runtime.signingSecret) return jsonError(403, "invalid_signature");
-      const hmacKey = await deriveHmacKey(runtime.signingSecret);
-      const verified = await verifyArtworkSignature(hmacKey, url.searchParams);
-      if (!verified) return jsonError(403, "invalid_signature");
     }
 
-    if (routePath === "/logo") {
+    if (url.searchParams.has("sig")) {
+      if (!runtime.signingSecret) return jsonError(403, "invalid_signature");
+      const hmacKey = await deriveHmacKey(runtime.signingSecret);
+      const verified = await verifyArtworkSignature(hmacKey, url.searchParams, routePath);
+      if (!verified) return jsonError(403, "invalid_signature");
+    } else if (!token && env.REQUIRE_SIGNED_PUBLIC_URLS === "true") {
+      return jsonError(403, "signature_required");
+    }
+
+    const shapeParam = effectiveUrl.searchParams.get("shape")?.trim().toLowerCase();
+    if (routePath === "/logo" || shapeParam === "logo") {
       return handleLogoRequest(request, effectiveUrl, {
         env,
         fetchFn: fetch,
         credentials,
+        crosswalkIndex: DEFAULT_ANIME_CROSSWALK,
+        ctx,
+        tenantScope,
       });
     }
-    if (routePath === "/thumbnail") {
+    if (routePath === "/thumbnail" || shapeParam === "thumbnail" || shapeParam === "episode") {
       return handleThumbnailRequest(request, effectiveUrl, {
         env,
         fetchFn: fetch,
+        credentials,
+        crosswalkIndex: DEFAULT_ANIME_CROSSWALK,
         ctx,
+        tenantScope,
       });
     }
     return handleArtworkRequest(request, effectiveUrl, {
       env,
       fetchFn: fetch,
       credentials,
+      crosswalkIndex: DEFAULT_ANIME_CROSSWALK,
       ctx,
       tenantScope,
     });

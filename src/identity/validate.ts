@@ -32,7 +32,9 @@ export interface ValidationOutcome {
     | "season_collapse_blocked"
     | "special_collapse_blocked"
     | "title_only_rejected"
-    | "imdb_conflict";
+    | "imdb_conflict"
+    | "tmdb_conflict"
+    | "tvdb_conflict";
   readonly confidence: "verified" | "corroborated" | "conflicting" | "unverified";
 }
 
@@ -68,8 +70,11 @@ export function validateMappingCandidate(
     };
   }
 
-  // Never collapse anime onto live-action adaptations (e.g., Tomodachi Game anime vs 2017/2022 drama).
-  if (identity.isAnime && candidate.isAnime === false) {
+  // Never collapse anime <-> live-action adaptations (e.g., Tomodachi Game anime vs 2017/2022 drama).
+  if (
+    (identity.isAnime && candidate.isAnime === false) ||
+    (!identity.isAnime && candidate.isAnime === true)
+  ) {
     return {
       accepted: false,
       reason: "anime_live_action_conflict",
@@ -91,7 +96,7 @@ export function validateMappingCandidate(
     };
   }
 
-  // Never let explicit IMDb conflict override native identity.
+  // Never let explicit IMDb, TMDB, or TVDB conflicts override native identity.
   if (
     identity.externalIds.imdbId &&
     candidate.imdbId &&
@@ -100,6 +105,30 @@ export function validateMappingCandidate(
     return {
       accepted: false,
       reason: "imdb_conflict",
+      confidence: "conflicting",
+    };
+  }
+
+  const expectedTmdbId =
+    identity.contentType === "movie"
+      ? identity.externalIds.tmdbMovieId
+      : identity.externalIds.tmdbTvId;
+  if (expectedTmdbId !== undefined && candidate.tmdbId !== undefined && expectedTmdbId !== candidate.tmdbId) {
+    return {
+      accepted: false,
+      reason: "tmdb_conflict",
+      confidence: "conflicting",
+    };
+  }
+
+  const expectedTvdbId =
+    identity.contentType === "movie"
+      ? identity.externalIds.tvdbMovieId
+      : identity.externalIds.tvdbSeriesId;
+  if (expectedTvdbId !== undefined && candidate.tvdbId !== undefined && expectedTvdbId !== candidate.tvdbId) {
+    return {
+      accepted: false,
+      reason: "tvdb_conflict",
       confidence: "conflicting",
     };
   }
@@ -119,32 +148,38 @@ export function validateMappingCandidate(
     };
   }
 
+  // Allow release year/date drift ONLY for verified multi-season parent series metadata (e.g. TVDB/TMDB S17 under 2004 parent).
+  const isVerifiedLaterSeasonParent =
+    (candidate.source === "tvdb" || candidate.source === "tmdb") &&
+    candidate.tvdbSeason !== undefined &&
+    candidate.tvdbSeason > 1 &&
+    identity.seasonNumber !== undefined &&
+    identity.seasonNumber > 1 &&
+    ((expectedTvdbId !== undefined && candidate.tvdbId === expectedTvdbId) ||
+      (expectedTmdbId !== undefined && candidate.tmdbId === expectedTmdbId));
+
   // Verify release date or release year alignment when both sides are known.
   if (identity.releaseDate && candidate.releaseDate) {
     const diff = daysBetween(identity.releaseDate, candidate.releaseDate);
-    if (diff !== undefined && diff > MAX_AIR_DATE_DRIFT_DAYS) {
-      // Allow only when candidate represents a known multi-season parent with matching season > 1.
-      if (!(candidate.tvdbSeason !== undefined && candidate.tvdbSeason > 1)) {
-        return {
-          accepted: false,
-          reason: "date_conflict",
-          confidence: "conflicting",
-        };
-      }
+    if (diff !== undefined && diff > MAX_AIR_DATE_DRIFT_DAYS && !isVerifiedLaterSeasonParent) {
+      return {
+        accepted: false,
+        reason: "date_conflict",
+        confidence: "conflicting",
+      };
     }
   } else if (
     identity.releaseYear !== undefined &&
     candidate.releaseYear !== undefined &&
-    Math.abs(identity.releaseYear - candidate.releaseYear) > MAX_YEAR_DRIFT
+    Math.abs(identity.releaseYear - candidate.releaseYear) > MAX_YEAR_DRIFT &&
+    !isVerifiedLaterSeasonParent
   ) {
     // Prevents 1957 vs 1997, 1984 vs 2024, FMA 2003 vs 2009, HxH 1999 vs 2011, Fruits Basket 2001 vs 2019.
-    if (!(candidate.tvdbSeason !== undefined && candidate.tvdbSeason > 1)) {
-      return {
-        accepted: false,
-        reason: "year_conflict",
-        confidence: "conflicting",
-      };
-    }
+    return {
+      accepted: false,
+      reason: "year_conflict",
+      confidence: "conflicting",
+    };
   }
 
   const exactId =

@@ -60,11 +60,35 @@ export function enrichIdentityWithCrosswalk(
   identity: CanonicalContentIdentity,
   index: AnimeCrosswalkIndex,
 ): CanonicalContentIdentity {
-  const lookup = index.lookupByNativeId(
+  const tryOrder: Array<{
+    readonly ns: CanonicalContentIdentity["nativeNamespace"];
+    readonly id: string | number;
+    readonly season?: number;
+  }> = [{ ns: identity.nativeNamespace, id: identity.nativeId, season: identity.seasonNumber }];
+
+  if (identity.externalIds.kitsuId !== undefined && identity.nativeNamespace !== "kitsu") {
+    tryOrder.push({ ns: "kitsu", id: identity.externalIds.kitsuId });
+  }
+  if (identity.externalIds.anilistId !== undefined && identity.nativeNamespace !== "anilist") {
+    tryOrder.push({ ns: "anilist", id: identity.externalIds.anilistId });
+  }
+  if (identity.externalIds.malId !== undefined && identity.nativeNamespace !== "mal") {
+    tryOrder.push({ ns: "mal", id: identity.externalIds.malId });
+  }
+  if (identity.externalIds.anidbId !== undefined && identity.nativeNamespace !== "anidb") {
+    tryOrder.push({ ns: "anidb", id: identity.externalIds.anidbId });
+  }
+
+  let lookup = index.lookupByNativeId(
     identity.nativeNamespace,
     identity.nativeId,
     identity.contentType,
+    identity.seasonNumber,
   );
+  for (let i = 1; i < tryOrder.length && lookup.status === "missing"; i++) {
+    const alt = tryOrder[i]!;
+    lookup = index.lookupByNativeId(alt.ns, alt.id, identity.contentType, alt.season);
+  }
   if (lookup.status !== "resolved" || !lookup.record) {
     if (lookup.status === "ambiguous") {
       return {
@@ -105,6 +129,9 @@ export function enrichIdentityWithCrosswalk(
     franchiseKey: scope.franchiseKey,
     titleKey: `${identity.contentType}:${identity.nativeNamespace}:${identity.nativeId}${seasonPart}${courPart}`,
     seasonNumber: effectiveSeason,
+    courNumber:
+      identity.courNumber ??
+      (rec.tvdbEpisodeOffset !== undefined && rec.tvdbEpisodeOffset > 0 ? 2 : undefined),
     releaseYear: identity.releaseYear ?? rec.releaseYear,
     externalIds: {
       ...identity.externalIds,

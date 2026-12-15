@@ -13,10 +13,28 @@ const CREDENTIAL_PARAM_NAMES = new Set([
   "token",
   "key",
   "secret",
+  "sig",
+  "signature",
+  "password",
+  "authorization",
+]);
+
+export const TRUSTED_ARTWORK_HOSTS = new Set<string>([
+  "image.tmdb.org",
+  "artworks.thetvdb.com",
+  "assets.fanart.tv",
+  "media.kitsu.app",
+  "media.kitsu.io",
+  "s4.anilist.co",
+  "img.anili.st",
+  "cdn.myanimelist.net",
+  "images.metahub.space",
+  "episodes.metahub.space",
 ]);
 
 export function redactUrlSecrets(url: URL): string {
-  const safe = new URL(url.origin + url.pathname);
+  const safePath = url.pathname.replace(/^\/up1\.[A-Za-z0-9_-]+(?=\/|$)/, "/up1.[REDACTED]");
+  const safe = new URL(url.origin + safePath);
   for (const [k, v] of url.searchParams) {
     if (CREDENTIAL_PARAM_NAMES.has(k.toLowerCase())) {
       safe.searchParams.set(k, "[REDACTED]");

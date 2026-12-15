@@ -126,6 +126,25 @@ describe("Stage 7 anime parity, episode thumbnails, and on-demand rendering", ()
     const posterBytes = createSolidRgbaPng(40, 60, () => [80, 40, 20, 255]);
     const bucketMap = new Map<string, Uint8Array>();
 
+    const mockImages = {
+      input() {
+        const chain: ImageTransformer = {
+          transform: () => chain,
+          draw: () => chain,
+          output: async (opts) => ({
+            image: () => new ReadableStream(),
+            response: () =>
+              new Response(
+                new Uint8Array([0x52, 0x49, 0x46, 0x46, 1, 0, 0, 0, 0x57, 0x45, 0x42, 0x50]),
+                { status: 200, headers: { "content-type": opts.format } },
+              ),
+            contentType: () => opts.format,
+          }),
+        };
+        return chain;
+      },
+    } as unknown as ImagesBinding;
+
     const mockBucket = {
       async get(k: string) {
         const val = bucketMap.get(k);
@@ -133,8 +152,8 @@ describe("Stage 7 anime parity, episode thumbnails, and on-demand rendering", ()
         return {
           httpEtag: '"e"',
           uploaded: new Date(),
-          httpMetadata: { contentType: "image/png" },
-          customMetadata: { contentType: "image/png", createdAtMs: String(Date.now()) },
+          httpMetadata: { contentType: "image/webp" },
+          customMetadata: { contentType: "image/webp", createdAtMs: String(Date.now()) },
           arrayBuffer: async () => val.slice().buffer,
         };
       },
@@ -148,7 +167,7 @@ describe("Stage 7 anime parity, episode thumbnails, and on-demand rendering", ()
       "https://poster.example.com/poster?id=tt1375666&type=movie&shape=poster&fb=https://image.tmdb.org/t/p/w500/inc.png",
     );
     const res = await handleArtworkRequest(new Request(url), url, {
-      env: { ARTWORK_BUCKET: mockBucket },
+      env: { IMAGES: mockImages, ARTWORK_BUCKET: mockBucket },
       credentials: {},
       fetchFn: async () =>
         new Response(posterBytes, { status: 200, headers: { "content-type": "image/png" } }),

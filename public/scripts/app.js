@@ -90,8 +90,8 @@ async function generateTemplates() {
     const origin = window.location.origin;
     $("tpl-unifiedmeta").value = `${origin}/poster?id={id}&tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&type={type}&shape={shape}&${queryPreset}`;
     $("tpl-aiometadata").value = `${origin}/poster?tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&stremio_id={id}&type={type}&shape={shape}&${queryPreset}`;
-    $("tpl-logo").value = `${origin}/logo?id={id}&tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&type={type}`;
-    $("tpl-thumbnail").value = `${origin}/thumbnail?id={id}&type={type}&season={season}&episode={episode}`;
+    $("tpl-logo").value = `${origin}/logo?id={id}&tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&type={type}&${queryPreset}`;
+    $("tpl-thumbnail").value = `${origin}/thumbnail?id={id}&tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&type={type}&season={season}&episode={episode}&${queryPreset}`;
     $("templates-box").hidden = false;
     feedback.textContent = "Generated public URL templates (no private keys attached).";
     return;
@@ -113,8 +113,12 @@ async function generateTemplates() {
     $("tpl-aiometadata").value = data.templates.aiometadataTemplate;
     $("tpl-logo").value = data.templates.standaloneLogoTemplate;
     $("tpl-thumbnail").value = data.templates.episodeThumbnailTemplate;
+    $("key-tmdb").value = "";
+    $("key-tvdb").value = "";
+    $("key-mdblist").value = "";
+    $("key-fanart").value = "";
     $("templates-box").hidden = false;
-    feedback.textContent = "Sealed AES-256-GCM up1. templates generated.";
+    feedback.textContent = "Sealed AES-256-GCM up1. templates generated and secret inputs cleared.";
   } catch {
     feedback.textContent = "Network error while sealing configuration.";
   }
@@ -134,11 +138,16 @@ $("config-form").addEventListener("input", updateLocalPreview);
 $("toggle-safe").addEventListener("change", updateLocalPreview);
 $("btn-generate").addEventListener("click", generateTemplates);
 
-$("btn-export").addEventListener("click", () => {
+$("btn-export").addEventListener("click", async () => {
   const exported = Object.fromEntries(readNonSecretQueryParams().entries());
   const text = JSON.stringify(exported, null, 2);
-  navigator.clipboard?.writeText(text).catch(() => undefined);
-  $("setup-feedback").textContent = "Non-secret configuration JSON copied to clipboard.";
+  try {
+    if (!navigator.clipboard?.writeText) throw new Error("clipboard_unavailable");
+    await navigator.clipboard.writeText(text);
+    $("setup-feedback").textContent = "Non-secret configuration JSON copied to clipboard.";
+  } catch {
+    $("setup-feedback").textContent = "Clipboard access unavailable; inspect or copy from form settings.";
+  }
 });
 
 $("btn-import").addEventListener("click", () => {

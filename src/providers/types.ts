@@ -1,3 +1,5 @@
+import type { ContentKind } from "../identity/types.ts";
+
 export type ArtworkProviderName =
   | "unifiedmeta"
   | "tmdb"
@@ -28,6 +30,8 @@ export interface ArtworkCandidate {
 export interface NormalizedProviderTitleData {
   readonly source: ArtworkProviderName;
   readonly mediaType: "movie" | "series";
+  readonly contentKind?: ContentKind;
+  readonly isAnime?: boolean;
   readonly title?: string;
   readonly originalTitle?: string;
   readonly originalLanguage?: string;

@@ -1,0 +1,178 @@
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("cloudflare:workers", () => ({
+  WorkerEntrypoint: class {
+    env: unknown;
+    ctx: unknown;
+  },
+}));
+
+import workerEntrypoint from "../../src/index.ts";
+import { routeRequest } from "../../src/app.ts";
+import { handleArtworkRequest } from "../../src/routes/artwork.ts";
+import { shouldSkipRegeneration } from "../../src/cache/refresh.ts";
+import { validateMappingCandidate } from "../../src/identity/validate.ts";
+import { resolveBaseIdentity } from "../../src/identity/resolve.ts";
+import { normalizeLogoPriority, normalizeShape } from "../../src/config/normalize.ts";
+import { __resetTvdbTokenCacheForTest, fetchTvdbArtwork } from "../../src/providers/tvdb.ts";
+import { deriveHmacKey, signArtworkParams, verifyArtworkSignature } from "../../src/security/signing.ts";
+
+describe("Stage 11 independent audit fixes", () => {
+  it("isolates TVDB bearer tokens per API key across tenants", async () => {
+    __resetTvdbTokenCacheForTest();
+    const seenAuthHeaders: string[] = [];
+    const mockFetch = async (url: URL, init: RequestInit) => {
+      if (url.pathname.endsWith("/login")) {
+        const body = JSON.parse(String(init.body)) as { apikey: string };
+        return Response.json({ data: { token: `jwt-for-${body.apikey}` } });
+      }
+      const headers = new Headers(init.headers);
+      seenAuthHeaders.push(headers.get("authorization") ?? "");
+      return Response.json({ data: { name: "Test", artworks: [] } });
+    };
+
+    await fetchTvdbArtwork(mockFetch, "tenant-key-A", 74796, "series");
+    await fetchTvdbArtwork(mockFetch, "tenant-key-B", 74796, "series");
+
+    expect(seenAuthHeaders).toEqual(["Bearer jwt-for-tenant-key-A", "Bearer jwt-for-tenant-key-B"]);
+  });
+
+  it("blocks unauthenticated ?fb= open redirects and SSRF to non-allowlisted hosts", async () => {
+    let fetchedUntrusted = false;
+    const mockFetch = async (url: URL) => {
+      if (url.hostname === "attacker.example") fetchedUntrusted = true;
+      return new Response("no", { status: 404 });
+    };
+
+    const res = await handleArtworkRequest(
+      new Request("https://poster.example.com/poster?id=tt1375666&type=movie&fb=https%3A%2F%2Fattacker.example%2Fssrf.png"),
+      new URL("https://poster.example.com/poster?id=tt1375666&type=movie&fb=https%3A%2F%2Fattacker.example%2Fssrf.png"),
+      { env: {}, fetchFn: mockFetch, credentials: {} },
+    );
+
+    expect(fetchedUntrusted).toBe(false);
+    expect(res.status).toBe(404);
+    expect(res.headers.get("location")).toBeNull();
+  });
+
+  it("rejects tampering of render/rating/thumbnail parameters on HMAC-signed URLs", async () => {
+    const key = await deriveHmacKey("signing-secret-xyz");
+    const signed = await signArtworkParams(key, {
+      id: "tt1375666",
+      type: "movie",
+      shape: "poster",
+      routePath: "/poster",
+      preset: "standard",
+      mw: "lb:.99,tk:.01",
+      v: "r1",
+    });
+
+    expect(await verifyArtworkSignature(key, signed, "/poster")).toBeDefined();
+
+    const tamperedPreset = new URLSearchParams(signed);
+    tamperedPreset.set("preset", "large");
+    expect(await verifyArtworkSignature(key, tamperedPreset, "/poster")).toBeUndefined();
+
+    const tamperedWeights = new URLSearchParams(signed);
+    tamperedWeights.set("mw", "imdb:1");
+    expect(await verifyArtworkSignature(key, tamperedWeights, "/poster")).toBeUndefined();
+  });
+
+  it("handles shape=regular, shape=wide, shape=square, empty id= with stremio_id=, and ?shape=logo parity", async () => {
+    expect(normalizeShape("regular")).toBe("poster");
+    expect(normalizeShape("wide")).toBe("landscape");
+    expect(normalizeShape("{shape}")).toBe("poster");
+    expect(normalizeShape("square")).toBeNull();
+
+    expect(normalizeLogoPriority("native,text,english,original")).toEqual([
+      "native",
+      "english",
+      "original",
+    ]);
+
+    const emptyIdFallback = await routeRequest(
+      new Request("https://poster.example.com/logo?id=&stremio_id=tt1375666&type=movie"),
+      {},
+    );
+    // Missing provider creds yields 404 logo_unavailable rather than 400 missing_identity.
+    expect(emptyIdFallback.status).toBe(404);
+
+    const shapeLogo = await routeRequest(
+      new Request("https://poster.example.com/poster?id=tt1375666&type=movie&shape=logo"),
+      {},
+    );
+    expect(shapeLogo.status).toBe(404);
+    const body = (await shapeLogo.json()) as { error?: string };
+    expect(body.error).toBe("logo_unavailable");
+  });
+
+  it("preserves rated poster R2 hits on L1 misses and skips year waiver when parent ID mismatches", () => {
+    expect(
+      shouldSkipRegeneration(
+        { createdAtMs: Date.now(), visibleRating: "8.4", sourceFingerprint: "https://img.example/a.jpg" },
+        {},
+        86_400_000,
+      ),
+    ).toBe(true);
+
+    const liveAction = resolveBaseIdentity({ id: "tmdb:197074", type: "series" })!;
+    expect(
+      validateMappingCandidate(liveAction, {
+        source: "kitsu",
+        mediaType: "series",
+        isAnime: true,
+        releaseYear: 2022,
+      }).reason,
+    ).toBe("anime_live_action_conflict");
+
+    const tybw = resolveBaseIdentity({
+      id: "kitsu:43078",
+      type: "anime",
+      season: 17,
+      tvdbId: "74796",
+      releaseYear: 2022,
+    })!;
+    expect(
+      validateMappingCandidate(tybw, {
+        source: "kitsu",
+        mediaType: "series",
+        isAnime: true,
+        tvdbId: 99999,
+        tvdbSeason: 17,
+        releaseYear: 2004,
+      }).reason,
+    ).toBe("tvdb_conflict");
+  });
+
+  it("routes public canonical artwork to ArtworkCacheTier while keeping up1. isolated", async () => {
+    const tierCalls: string[] = [];
+    const mockCtx = {
+      exports: {
+        ArtworkCacheTier: {
+          async fetch(req: Request) {
+            tierCalls.push(req.url);
+            return new Response("ok", { status: 200 });
+          },
+        },
+      },
+      waitUntil() {},
+    } as unknown as ExecutionContext;
+
+    await workerEntrypoint.fetch(
+      new Request("https://poster.example.com/poster?type=movie&id=tt1375666"),
+      {} as Env,
+      mockCtx,
+    );
+    expect(tierCalls.length).toBe(1);
+    // Canonical query order normalized (?id before ?type).
+    expect(tierCalls[0]).toBe("https://poster.example.com/poster?id=tt1375666&type=movie");
+
+    const tenantRes = await workerEntrypoint.fetch(
+      new Request("https://poster.example.com/up1.badtoken/poster?id=tt1375666&type=movie"),
+      { POSTER_SIGNING_SECRET: "signing-secret-xyz" } as unknown as Env,
+      mockCtx,
+    );
+    expect(tierCalls.length).toBe(1);
+    expect(tenantRes.status).toBe(403);
+  });
+});

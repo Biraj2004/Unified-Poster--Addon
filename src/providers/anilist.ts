@@ -101,11 +101,25 @@ export async function fetchAniListArtwork(
       ? `${start.year}-${pad2(start.month)}-${pad2(start.day)}`
       : undefined;
 
+  const formatUpper = media.format?.toUpperCase();
+  const contentKind =
+    formatUpper === "MOVIE"
+      ? "anime_movie"
+      : formatUpper === "OVA"
+        ? "ova"
+        : formatUpper === "ONA"
+          ? "ona"
+          : formatUpper === "SPECIAL"
+            ? "special"
+            : "anime_series";
+
   return {
     status: "ok",
     data: {
       source: "anilist",
-      mediaType: media.format === "MOVIE" ? "movie" : "series",
+      mediaType: formatUpper === "MOVIE" ? "movie" : "series",
+      contentKind,
+      isAnime: true,
       title: media.title?.english ?? media.title?.romaji,
       originalTitle: media.title?.native,
       originalLanguage: "ja",

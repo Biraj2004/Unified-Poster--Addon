@@ -40,7 +40,7 @@ export function shouldSkipRegeneration(
   if (stored.sourceFingerprint && next.sourceFingerprint && stored.sourceFingerprint !== next.sourceFingerprint) {
     return false;
   }
-  if ((stored.visibleRating ?? "") !== (next.visibleRating ?? "")) {
+  if (next.visibleRating !== undefined && (stored.visibleRating ?? "") !== next.visibleRating) {
     return false;
   }
   return true;

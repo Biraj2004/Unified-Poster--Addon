@@ -144,8 +144,8 @@ export function normalizeEnvConfig(env: Record<string, unknown>): EnvRuntimeConf
 export function normalizeShape(raw: string | null): ArtworkShape | null {
   if (!raw) return "poster";
   const v = raw.trim().toLowerCase();
-  if (v === "poster" || v === "portrait") return "poster";
-  if (v === "landscape" || v === "backdrop") return "landscape";
+  if (v === "poster" || v === "portrait" || v === "regular" || v === "{shape}") return "poster";
+  if (v === "landscape" || v === "backdrop" || v === "wide") return "landscape";
   if (v === "thumbnail" || v === "episode") return "thumbnail";
   if (v === "logo") return "logo";
   return null;
@@ -169,8 +169,8 @@ export function normalizeLogoPriority(raw: string | null): readonly LogoPriority
   const out: LogoPriorityStep[] = [];
   for (const part of raw.split(",")) {
     const token = part.trim().toLowerCase();
-    // Explicitly skip "text" fallback to preserve clean artwork.
-    if (token === "text") break;
+    // Explicitly skip "text" fallback to preserve clean artwork while honoring later logo steps.
+    if (token === "text") continue;
     if (VALID_LOGO_STEPS.has(token as LogoPriorityStep)) {
       const step = token as LogoPriorityStep;
       if (!out.includes(step)) out.push(step);

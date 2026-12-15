@@ -1,7 +1,8 @@
 import type { RenderProfile } from "../config/schema.ts";
-import { boundsFromMetadata, type LogoVisibleBounds } from "../logos/bounds.ts";
+import { boundsFromMetadata, fitLogoToBounds, type LogoVisibleBounds } from "../logos/bounds.ts";
 import { resolveCollisionSafeLayout, type CompositionLayoutPlan } from "../logos/layout.ts";
 import {
+  getImageInfo,
   renderWithCloudflareImages,
   type ImageOverlayInput,
   type RenderImageResult,
@@ -63,13 +64,26 @@ export async function composeArtwork(
   input: ComposeArtworkInput,
 ): Promise<ComposeArtworkResult> {
   const dims = getPresetDimensions(input.profile.shape, input.profile.preset);
+  let resolvedDims = input.logoDimensions;
+  if (!input.logoBounds && !resolvedDims && input.logoBytes) {
+    try {
+      const info = await getImageInfo(images, input.logoBytes);
+      if (info?.width && info.height) {
+        resolvedDims = { width: info.width, height: info.height };
+      }
+    } catch {
+      // Ignore info() failures; fallback conservative ratio preserves logo placement.
+    }
+  }
   const logoBounds =
     input.logoBounds ??
-    (input.logoDimensions
-      ? boundsFromMetadata(input.logoDimensions.width, input.logoDimensions.height)
+    (input.logoBytes
+      ? boundsFromMetadata(resolvedDims?.width ?? 400, resolvedDims?.height ?? 140)
       : undefined);
 
+  const allowOptionalOverlays = input.allowOverlays !== false;
   const showRating =
+    allowOptionalOverlays &&
     Boolean(input.ratingLabel) &&
     (input.profile.shape === "landscape"
       ? input.profile.landscapeShowBadge
@@ -79,41 +93,59 @@ export async function composeArtwork(
     canvasWidth: dims.width,
     canvasHeight: dims.height,
     profile: input.profile,
-    logoBounds: input.logoBytes ? logoBounds : undefined,
+    logoBounds,
     showRatingBadge: showRating,
     showInfoLine: Boolean(input.infoLineText) && input.profile.shape === "landscape",
-    seasonLabel: input.seasonLabel,
+    seasonLabel: allowOptionalOverlays ? input.seasonLabel : undefined,
     artworkBrightness: input.artworkBrightness,
   });
 
   const overlays: ImageOverlayInput[] = [];
   const texts: TextOverlayInput[] = [];
-  const allowOverlays = input.allowOverlays !== false;
 
-  if (allowOverlays) {
-    if (layout.contrastTreatment === "bottom_gradient") {
-      const scrimH = Math.round(dims.height * 0.36);
-      overlays.push({
-        bytes: buildBottomGradientScrimPng(dims.width, scrimH),
-        width: dims.width,
-        height: scrimH,
-        fit: "cover",
-        bottom: 0,
-        left: 0,
-      });
-    }
+  if (layout.contrastTreatment === "bottom_gradient") {
+    const scrimH = Math.round(dims.height * 0.36);
+    overlays.push({
+      bytes: buildBottomGradientScrimPng(dims.width, scrimH),
+      width: dims.width,
+      height: scrimH,
+      fit: "cover",
+      bottom: 0,
+      left: 0,
+    });
+  } else if (layout.contrastTreatment === "localized_scrim" && layout.titleLogo) {
+    const padX = 12;
+    const padY = 8;
+    const scrimW = Math.min(dims.width, layout.titleLogo.width + padX * 2);
+    const scrimH = Math.min(dims.height, layout.titleLogo.height + padY * 2);
+    overlays.push({
+      bytes: buildPillOverlayPng(scrimW, scrimH, [8, 10, 14, 145]),
+      width: scrimW,
+      height: scrimH,
+      fit: "cover",
+      top: Math.max(0, layout.titleLogo.y - padY),
+      left: Math.max(0, layout.titleLogo.x - padX),
+    });
+  }
 
-    if (input.logoBytes && layout.titleLogo) {
-      overlays.push({
-        bytes: input.logoBytes,
-        width: layout.titleLogo.width,
-        height: layout.titleLogo.height,
-        fit: "contain",
-        top: layout.titleLogo.y,
-        left: layout.titleLogo.x,
-      });
-    }
+  if (input.logoBytes && layout.titleLogo && logoBounds) {
+    const isLandscape = input.profile.shape === "landscape";
+    const maxLogoW = Math.round(dims.width * (isLandscape ? 0.42 : input.profile.logoMaxWidthRatio));
+    const maxLogoH = Math.round(dims.height * (isLandscape ? 0.26 : input.profile.logoMaxHeightRatio));
+    const fitted = fitLogoToBounds(logoBounds, maxLogoW, maxLogoH, input.profile.logoFit);
+    const drawW = logoBounds.hasMeasuredAlpha ? fitted.renderWidth : layout.titleLogo.width;
+    const drawH = logoBounds.hasMeasuredAlpha ? fitted.renderHeight : layout.titleLogo.height;
+    overlays.push({
+      bytes: input.logoBytes,
+      width: drawW,
+      height: drawH,
+      fit: "contain",
+      top: Math.max(0, Math.min(dims.height - 1, logoBounds.hasMeasuredAlpha ? layout.titleLogo.canvasDrawY : layout.titleLogo.y)),
+      left: Math.max(0, Math.min(dims.width - 1, logoBounds.hasMeasuredAlpha ? layout.titleLogo.canvasDrawX : layout.titleLogo.x)),
+    });
+  }
 
+  if (allowOptionalOverlays) {
     if (input.ratingLabel && layout.ratingBadge) {
       overlays.push({
         bytes: buildPillOverlayPng(layout.ratingBadge.width, layout.ratingBadge.height, [14, 20, 26, 220]),

@@ -22,7 +22,7 @@ export function buildIntegrationTemplates(
     unifiedMetaTemplate: `${cleanOrigin}${prefix}/poster?id={id}&tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&type={type}&shape={shape}${suffix}`,
     aiometadataTemplate: `${cleanOrigin}${prefix}/poster?tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&stremio_id={id}&type={type}&shape={shape}${suffix}`,
     nuvioTemplate: `${cleanOrigin}${prefix}/poster?tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&stremio_id={id}&type={type}&shape={shape}${suffix}`,
-    standaloneLogoTemplate: `${cleanOrigin}${prefix}/logo?id={id}&tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&type={type}`,
-    episodeThumbnailTemplate: `${cleanOrigin}${prefix}/thumbnail?id={id}&type={type}&season={season}&episode={episode}`,
+    standaloneLogoTemplate: `${cleanOrigin}${prefix}/logo?id={id}&tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&type={type}${suffix}`,
+    episodeThumbnailTemplate: `${cleanOrigin}${prefix}/thumbnail?id={id}&tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&type={type}&season={season}&episode={episode}${suffix}`,
   };
 }

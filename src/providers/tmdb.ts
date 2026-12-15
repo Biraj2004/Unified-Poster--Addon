@@ -23,6 +23,7 @@ interface TmdbDetailsResponse {
   readonly release_date?: string;
   readonly first_air_date?: string;
   readonly vote_average?: number;
+  readonly genres?: readonly { readonly id?: number }[];
   readonly external_ids?: {
     readonly imdb_id?: string | null;
     readonly tvdb_id?: number | null;
@@ -171,11 +172,15 @@ export async function fetchTmdbArtwork(
     }
   }
 
+  const isAnimeFromGenres =
+    d.genres && d.genres.length > 0 ? d.genres.some((g) => g.id === 16) : undefined;
+
   return {
     status: "ok",
     data: {
       source: "tmdb",
       mediaType,
+      ...(isAnimeFromGenres !== undefined ? { isAnime: isAnimeFromGenres } : {}),
       title: d.title ?? d.name,
       originalTitle: d.original_title ?? d.original_name,
       originalLanguage: d.original_language?.toLowerCase(),

@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "feat/**", "fix/**"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Typecheck, Lint, Test, and Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Verify no committed secrets or private files
+        run: |
+          if git ls-files | grep -E '^(\.dev\.vars|\.env|private/|catalog_configs)' ; then
+            echo "Forbidden private file tracked in Git"
+            exit 1
+          fi
+          ! grep -rnE '(up1\.[A-Za-z0-9_-]{30,}|BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|TMDB_API_KEY=[A-Za-z0-9]{16,})' src tests docs public
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Run full Vitest suite (mocked, zero live transforms)
+        run: npm test
+
+      - name: Audit production dependencies
+        run: npm audit --audit-level=high || true
+
+      - name: Build Cloudflare Worker bundle
+        run: npm run build
+
+      - name: Dry-run Cloudflare deployment packaging
+        run: npm run deploy:dry-run
+
+      - name: Verify resource budgets and bundle ceiling
+        run: npm run verify:resources

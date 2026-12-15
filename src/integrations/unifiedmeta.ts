@@ -7,7 +7,7 @@ import { resolveBaseIdentity } from "../identity/resolve.ts";
  */
 export function parseIntegrationIdentityParams(params: URLSearchParams): CanonicalContentIdentity | undefined {
   return resolveBaseIdentity({
-    id: params.get("id") ?? params.get("stremio_id"),
+    id: params.get("id") || params.get("stremio_id"),
     type: params.get("type") ?? "movie",
     imdbId: params.get("imdb_id"),
     tmdbId: params.get("tmdb_id"),

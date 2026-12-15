@@ -142,7 +142,7 @@ export function fitLogoToBounds(
   }
 
   // Prevent excessive upscaling of tiny low-resolution logos (> 2.5x looks blurry).
-  if (!bounds.hasMeasuredAlpha && bounds.canvasWidth < 120) {
+  if (bounds.inkWidth < 120 || bounds.canvasWidth < 120) {
     scale = Math.min(scale, 2.5);
   }
 

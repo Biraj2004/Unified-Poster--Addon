@@ -2,6 +2,8 @@ import { PORTRAIT_PRESETS, LANDSCAPE_PRESETS } from "../config/defaults.ts";
 import { normalizeEnvConfig, normalizeRenderProfile } from "../config/normalize.ts";
 import { getImageInfo, matchesRasterMagic, renderWithCloudflareImages } from "../render/images.ts";
 import { createSolidRgbaPng } from "../render/png-fixture.ts";
+import { isolateResourceTracker } from "../resources/accounting.ts";
+import { evaluateRenderAdmission } from "../resources/admission.ts";
 import { extractBearerOrHeaderToken, timingSafeSecretMatch } from "../security/auth.ts";
 
 export async function handlePocRenderRequest(
@@ -17,10 +19,22 @@ export async function handlePocRenderRequest(
   }
 
   const runtime = normalizeEnvConfig(env);
+  isolateResourceTracker.recordRequest();
   const providedToken = extractBearerOrHeaderToken(request);
   if (!(await timingSafeSecretMatch(providedToken, runtime.adminToken))) {
     return new Response(JSON.stringify({ ok: false, error: "unauthorized" }), {
       status: 403,
+      headers: {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "private, no-store",
+      },
+    });
+  }
+
+  const admission = evaluateRenderAdmission(isolateResourceTracker.snapshot(), runtime.budgets, "preview", 2);
+  if (!admission.admitted) {
+    return new Response(JSON.stringify({ ok: false, error: admission.reason }), {
+      status: 503,
       headers: {
         "content-type": "application/json; charset=utf-8",
         "cache-control": "private, no-store",
@@ -66,6 +80,7 @@ export async function handlePocRenderRequest(
       format: profile.format === "image/jpeg" ? "image/webp" : profile.format,
       quality: profile.quality,
     });
+    isolateResourceTracker.recordTransforms(rendered.estimatedTransforms);
     if (!matchesRasterMagic(rendered.bytes, rendered.contentType)) {
       return new Response(JSON.stringify({ ok: false, error: "invalid_rendered_image" }), {
         status: 502,
@@ -139,6 +154,7 @@ export async function handlePocRenderRequest(
       },
     ],
   });
+  isolateResourceTracker.recordTransforms(rendered.estimatedTransforms);
 
   if (!matchesRasterMagic(rendered.bytes, rendered.contentType)) {
     return new Response(JSON.stringify({ ok: false, error: "invalid_rendered_image" }), {

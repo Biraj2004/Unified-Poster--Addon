@@ -8,7 +8,7 @@ import { fetchKitsuArtwork } from "../providers/kitsu.ts";
 import { fetchTmdbArtwork, findTmdbByImdb } from "../providers/tmdb.ts";
 import { fetchTvdbArtwork } from "../providers/tvdb.ts";
 import type { ArtworkCandidate, NormalizedProviderTitleData, ProviderStatus } from "../providers/types.ts";
-import type { UpstreamFetch } from "../shared/http.ts";
+import { TRUSTED_ARTWORK_HOSTS, validateExternalHttpsUrl, type UpstreamFetch } from "../shared/http.ts";
 import { rankArtworkCandidates } from "./rank.ts";
 
 export interface ProviderCredentials {
@@ -34,14 +34,17 @@ function collectVerifiedArtworks(
   const check = validateMappingCandidate(identity, {
     source: data.source,
     mediaType: data.mediaType,
+    contentKind: data.contentKind,
+    isAnime:
+      data.isAnime ?? (data.source === "kitsu" || data.source === "anilist" ? true : undefined),
     originalLanguage: data.originalLanguage,
     releaseYear: data.releaseYear,
     releaseDate: data.releaseDate,
     imdbId: data.imdbId,
     tmdbId: data.tmdbId,
     tvdbId: data.tvdbId,
-    tvdbSeason: identity.externalIds.tvdbSeason,
-    isAnime: data.source === "kitsu" || data.source === "anilist" ? true : undefined,
+    seasonNumber: identity.seasonNumber,
+    tvdbSeason: data.source === "tvdb" || data.source === "tmdb" ? identity.externalIds.tvdbSeason : undefined,
   });
 
   if (!check.accepted) return [];
@@ -120,6 +123,7 @@ export async function resolveArtworkForIdentity(
     );
   }
 
+  let kitsuProducedArtwork = false;
   if (identity.isAnime && identity.externalIds.kitsuId) {
     tasks.push(
       fetchKitsuArtwork(fetchFn, identity.externalIds.kitsuId, options.signal).then((res) => {
@@ -127,28 +131,9 @@ export async function resolveArtworkForIdentity(
         if (res.status === "ok" && res.data) {
           originalLanguage ??= res.data.originalLanguage;
           releaseYear ??= res.data.releaseYear;
-          allCandidates.push(...collectVerifiedArtworks(identity, res.data));
-        }
-      }),
-    );
-  } else if (
-    identity.isAnime &&
-    (identity.externalIds.anilistId || identity.externalIds.malId)
-  ) {
-    tasks.push(
-      fetchAniListArtwork(
-        fetchFn,
-        {
-          anilistId: identity.externalIds.anilistId,
-          malId: identity.externalIds.malId,
-        },
-        options.signal,
-      ).then((res) => {
-        providerStatuses.anilist = res.status;
-        if (res.status === "ok" && res.data) {
-          originalLanguage ??= res.data.originalLanguage;
-          releaseYear ??= res.data.releaseYear;
-          allCandidates.push(...collectVerifiedArtworks(identity, res.data));
+          const verified = collectVerifiedArtworks(identity, res.data);
+          if (verified.length > 0) kitsuProducedArtwork = true;
+          allCandidates.push(...verified);
         }
       }),
     );
@@ -184,27 +169,54 @@ export async function resolveArtworkForIdentity(
 
   await Promise.all(tasks);
 
+  // Bounded AniList fallback if Kitsu wasn't available, failed, or returned no artwork.
+  if (
+    identity.isAnime &&
+    !kitsuProducedArtwork &&
+    (identity.externalIds.anilistId || identity.externalIds.malId)
+  ) {
+    const res = await fetchAniListArtwork(
+      fetchFn,
+      {
+        anilistId: identity.externalIds.anilistId,
+        malId: identity.externalIds.malId,
+      },
+      options.signal,
+    );
+    providerStatuses.anilist = res.status;
+    if (res.status === "ok" && res.data) {
+      originalLanguage ??= res.data.originalLanguage;
+      releaseYear ??= res.data.releaseYear;
+      allCandidates.push(...collectVerifiedArtworks(identity, res.data));
+    }
+  }
+
   // Guard: for later anime seasons/cours, drop generic series backdrops from parent-only sources
   // if season-specific artwork is required and available.
   const animeScope = identity.isAnime ? analyzeAnimeScope(identity) : undefined;
+  const targetMatchesShape = (c: ArtworkCandidate) =>
+    profile.shape === "poster"
+      ? c.kind === "poster"
+      : profile.shape === "landscape"
+        ? c.kind === "landscape" || c.kind === "backdrop"
+        : c.kind === "backdrop";
   const filteredCandidates =
     animeScope?.requiresSeasonArtwork &&
-    allCandidates.some(
-      (c) =>
-        c.kind === (profile.shape === "poster" ? "poster" : "backdrop") &&
-        c.isSeasonSpecific,
-    )
+    allCandidates.some((c) => targetMatchesShape(c) && c.isSeasonSpecific)
       ? allCandidates.filter((c) => c.kind === "logo" || c.isSeasonSpecific)
       : allCandidates;
 
   if (options.trustedFallbackUrl) {
-    filteredCandidates.push({
-      source: "unifiedmeta",
-      kind: profile.shape === "landscape" ? "landscape" : "poster",
-      url: options.trustedFallbackUrl,
-      language: null,
-      titleIdentityVerified: true,
-    });
+    const safeFb = validateExternalHttpsUrl(options.trustedFallbackUrl, TRUSTED_ARTWORK_HOSTS);
+    if (safeFb) {
+      filteredCandidates.push({
+        source: "unifiedmeta",
+        kind: profile.shape === "landscape" ? "landscape" : "poster",
+        url: safeFb.href,
+        language: null,
+        titleIdentityVerified: true,
+      });
+    }
   }
 
   const enrichedIdentity: CanonicalContentIdentity = {

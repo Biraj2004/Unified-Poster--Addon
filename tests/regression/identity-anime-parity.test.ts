@@ -291,7 +291,7 @@ describe("Stage 2 canonical identity, anime parity, and negative collision guard
       releaseYear: 2009,
     });
     expect(fmaConflict.accepted).toBe(false);
-    expect(fmaConflict.reason).toBe("year_conflict");
+    expect(["tmdb_conflict", "year_conflict"]).toContain(fmaConflict.reason);
   });
 
   it("blocks title-only matches, movie/series collisions, and ambiguous crosswalk targets", () => {

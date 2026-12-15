@@ -50,6 +50,10 @@ function languageMatchRank(
       return 1000 - i * 150;
     }
   }
+  // Treat language-neutral ("null") logos as a safe low-priority fallback when no higher preference matched.
+  if (norm === "null" && steps.length > 0) {
+    return 150;
+  }
   return -1;
 }
 

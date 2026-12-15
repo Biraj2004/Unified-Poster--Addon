@@ -148,17 +148,25 @@ export async function renderWithCloudflareImages(
   let textRendered = false;
   if (req.texts && req.texts.length > 0) {
     const maybeTextCapable = images as ImagesBinding & {
-      text?: (content: string, options?: { color?: string; size?: number }) => ImageTransformer;
+      text?: (
+        content: string,
+        options?: { font?: { url: string }; color?: string; size?: number },
+      ) => ImageTransformer;
     };
     if (typeof maybeTextCapable.text === "function") {
-      for (const t of req.texts) {
-        const textHandle = maybeTextCapable.text(t.text, {
-          color: t.color ?? "#FFFFFF",
-          size: t.size ?? 24,
-        });
-        chain = chain.draw(textHandle, buildOverlayPosition(t));
+      try {
+        for (const t of req.texts) {
+          const textHandle = maybeTextCapable.text(t.text, {
+            color: t.color ?? "#FFFFFF",
+            size: t.size ?? 24,
+          });
+          chain = chain.draw(textHandle, buildOverlayPosition(t));
+        }
+        textRendered = true;
+      } catch {
+        // Cloudflare production text() may require a hosted font URL; degrade cleanly without failing artwork.
+        textRendered = false;
       }
-      textRendered = true;
     }
   }
 

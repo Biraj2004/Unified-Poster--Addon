@@ -102,9 +102,15 @@ export function resolveCollisionSafeLayout(input: LayoutInput): CompositionLayou
               Math.round(W / 2 - fitted.visibleWidth / 2),
             ),
           );
-      const visibleY = profile.logoBottomAnchor
+      let visibleY = profile.logoBottomAnchor
         ? Math.max(marginY, bottomBaseline - fitted.visibleHeight)
-        : Math.max(marginY, Math.round(H - H * profile.logoBottomRatio - fitted.visibleHeight));
+        : Math.max(marginY, bottomBaseline - Math.round((maxLogoH + fitted.visibleHeight) / 2));
+
+      // Keep portrait logos out of the conservative upper-center subject zone when room exists below.
+      const safeBottom = subjectSafeZone.y + subjectSafeZone.height;
+      if (!isLandscape && visibleY < safeBottom && safeBottom + fitted.visibleHeight <= H - marginY) {
+        visibleY = safeBottom;
+      }
 
       const inkLeftScaled = Math.round(
         (input.logoBounds.inkLeft / Math.max(1, input.logoBounds.canvasWidth)) * fitted.renderWidth,
@@ -198,7 +204,7 @@ export function resolveCollisionSafeLayout(input: LayoutInput): CompositionLayou
       cornerRect("top_left", sW, sH, W, H, marginX),
     ];
     for (const cand of candidates) {
-      if (!reserved.some((r) => rectsOverlap(r, cand))) {
+      if (isInsideCanvas(cand, W, H, marginX) && !reserved.some((r) => rectsOverlap(r, cand))) {
         seasonBadge = cand;
         reserved.push(cand);
         break;
