@@ -1,0 +1,101 @@
+{
+  "environment": "local-workerd-127.0.0.1",
+  "measuredAt": "2026-12-15T20:16:21.298Z",
+  "note": "Measures local cf dev (workerd) Images binding execution without external CDN/WAN latency.",
+  "singlePass": {
+    "portrait_compact_webp": {
+      "runs": 5,
+      "successRate": 1,
+      "bytes": 986,
+      "dims": "300x450",
+      "transformsPerColdRender": 4,
+      "p50Ms": 41.99,
+      "p95Ms": 206.42,
+      "maxMs": 206.42
+    },
+    "portrait_standard_webp": {
+      "runs": 5,
+      "successRate": 1,
+      "bytes": 2128,
+      "dims": "500x750",
+      "transformsPerColdRender": 4,
+      "p50Ms": 68.19,
+      "p95Ms": 77.61,
+      "maxMs": 77.61
+    },
+    "landscape_compact_webp": {
+      "runs": 5,
+      "successRate": 1,
+      "bytes": 450,
+      "dims": "320x180",
+      "transformsPerColdRender": 4,
+      "p50Ms": 29.2,
+      "p95Ms": 30.78,
+      "maxMs": 30.78
+    },
+    "landscape_standard_webp": {
+      "runs": 5,
+      "successRate": 1,
+      "bytes": 1144,
+      "dims": "640x360",
+      "transformsPerColdRender": 4,
+      "p50Ms": 45.14,
+      "p95Ms": 46.22,
+      "maxMs": 46.22
+    },
+    "logo_png": {
+      "runs": 5,
+      "successRate": 1,
+      "bytes": 278,
+      "dims": "160x64",
+      "transformsPerColdRender": 1,
+      "p50Ms": 15.06,
+      "p95Ms": 15.86,
+      "maxMs": 15.86
+    },
+    "logo_webp": {
+      "runs": 5,
+      "successRate": 1,
+      "bytes": 168,
+      "dims": "160x64",
+      "transformsPerColdRender": 1,
+      "p50Ms": 17.55,
+      "p95Ms": 18.27,
+      "maxMs": 18.27
+    }
+  },
+  "concurrencyBatches": {
+    "batch_1": {
+      "batchSize": 1,
+      "successCount": 1,
+      "wallMs": 39.51,
+      "p50Ms": 39.43,
+      "p95Ms": 39.43,
+      "maxMs": 39.43
+    },
+    "batch_6": {
+      "batchSize": 6,
+      "successCount": 6,
+      "wallMs": 126.67,
+      "p50Ms": 108.78,
+      "p95Ms": 125.46,
+      "maxMs": 125.46
+    },
+    "batch_12": {
+      "batchSize": 12,
+      "successCount": 12,
+      "wallMs": 230.11,
+      "p50Ms": 205.32,
+      "p95Ms": 228.51,
+      "maxMs": 228.51
+    },
+    "batch_24": {
+      "batchSize": 24,
+      "successCount": 24,
+      "wallMs": 440.75,
+      "p50Ms": 424.49,
+      "p95Ms": 434.38,
+      "maxMs": 437.56
+    }
+  }
+}

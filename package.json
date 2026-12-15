@@ -24,7 +24,9 @@
     "test:contracts": "vitest run tests/contracts",
     "test:regression": "vitest run tests/regression",
     "test:security": "vitest run tests/security",
-    "test:visual": "vitest run tests/visual"
+    "test:visual": "vitest run tests/visual",
+    "benchmark": "node benchmarks/scripts/run-local-benchmark.mjs",
+    "verify:resources": "node benchmarks/scripts/verify-resources.mjs"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "2.0.0-rc.0",
