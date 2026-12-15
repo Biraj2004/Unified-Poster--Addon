@@ -78,13 +78,13 @@ Instead of pasting a Posters+ URL into `UNI-Metadata-Sync`'s custom poster URL s
 3. **Why this stays fast & fail-safe:**
    - UnifiedMeta hashes and wraps downstream poster requests with its own HMAC guard and enforces `redirect: "manual"` with a ~`4.5 s` timeout (matching UnifiedPoster's internal `4.2 s` generation deadline).
    - **Important optimization:** When called from UnifiedMeta, omit `&fb=` on the outbound template so any rare miss or `95%+` quota cutoff returns clean `404`/`503` instead of `302`, allowing `UNI-Metadata-Sync` to fall back instantaneously to its verified native provider poster.
-   - Because UnifiedPoster persists rendered WebP outputs in R2 and serves `ETag` `304 Not Modified`, repeat PoP misses no longer re-hit origin compute or Images transforms (`guides/HANDOFF.md#4-proposed-opt-in-unifiedmeta-uni-metadata-sync-integration`).
+   - Because UnifiedPoster persists rendered WebP outputs in R2 and serves `ETag` `304 Not Modified`, repeat PoP misses no longer re-hit origin compute or Images transforms ([`guides/ARCHITECTURE.md`](guides/ARCHITECTURE.md)).
 
 ---
 
 ## Before vs After Metrics Summary
 
-*(Measured references from [`UNI-Metadata-Sync` Airtel 5G / `256 Kbps` audit](guides/COMPATIBILITY-REPORT.md) and local `workerd` runs in [`benchmarks/results/local-workerd-benchmark.json`](benchmarks/results/local-workerd-benchmark.json). Live Cloudflare staging PoP metrics are pending authorized deployment.)*
+*(Measured references from `UNI-Metadata-Sync`'s Airtel 5G / `256 Kbps` audit and local `workerd` runs in [`benchmarks/results/local-workerd-benchmark.json`](benchmarks/results/local-workerd-benchmark.json). Live Cloudflare staging PoP & USB 5G tests are pending authorized deployment.)*
 
 | Dimension | Before (Direct Posters+ / Raw CDNs) | After (UnifiedPoster `0.1.0`) |
 |---|---|---|
@@ -124,20 +124,10 @@ For static **GitHub Pages** hosting, enable **Settings -> Pages -> Deploy from a
 
 ## Guides
 
-- [Architecture & System Design](guides/ARCHITECTURE.md)
-- [HTTP API & Client Templates](guides/API.md)
-- [Configuration & Posters+ Mapping](guides/CONFIGURATION.md)
-- [Anime & Episode Parity](guides/ANIME-PARITY.md)
-- [Logo Engine & Collision Layout](guides/LOGO-ENGINE.md)
-- [Cache Design, Freshness & Quotas](guides/CACHE-DESIGN.md)
-- [Compatibility Report](guides/COMPATIBILITY-REPORT.md)
-- [Benchmark Report](guides/BENCHMARK-REPORT.md)
-- [Security Review](guides/SECURITY-REVIEW.md)
-- [Known Limitations](guides/KNOWN-LIMITATIONS.md)
-- [Local Testing](guides/LOCAL-TESTING.md)
-- [Deployment](guides/DEPLOYMENT.md)
-- [Rollback](guides/ROLLBACK.md)
-- [Engineering Handoff](guides/HANDOFF.md)
+- [Architecture, Anime Parity & Caching](guides/ARCHITECTURE.md)
+- [Configuration, API & Posters+ Baseline Mapping](guides/CONFIGURATION.md)
+- [Deployment, Security, Local Testing & Rollback](guides/DEPLOYMENT.md)
+- [Benchmark Report (Before vs After)](guides/BENCHMARK-REPORT.md)
 
 ---
 

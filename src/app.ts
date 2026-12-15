@@ -8,6 +8,7 @@ import { handleArtworkRequest } from "./routes/artwork.ts";
 import { handleHealthRequest } from "./routes/health.ts";
 import { handleLogoRequest } from "./routes/logo.ts";
 import { handlePocRenderRequest } from "./routes/poc.ts";
+import { handleSearchRequest } from "./routes/search.ts";
 import { handleThumbnailRequest } from "./routes/thumbnail.ts";
 import { extractBearerOrHeaderToken, timingSafeSecretMatch } from "./security/auth.ts";
 import {
@@ -72,6 +73,10 @@ export async function routeRequest(
 
   if (url.pathname === "/api/health") {
     return handleHealthRequest({ env });
+  }
+
+  if (url.pathname === "/api/search") {
+    return handleSearchRequest(request, url, { env, fetchFn: fetch });
   }
 
   if (url.pathname === "/api/diagnostics") {

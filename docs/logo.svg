@@ -1,11 +1,32 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="UnifiedPoster mark">
-  <rect width="512" height="512" rx="112" fill="#0E1413"/>
-  <g transform="translate(256, 256) skewY(-18) translate(-256, -256)">
-    <!-- Overlapping landscape frame (#145C54) -->
-    <polygon points="104,174 408,174 408,338 104,338" fill="none" stroke="#145C54" stroke-width="26" stroke-linejoin="miter"/>
-    <!-- Vertical 2:3 poster frame (#2F9B8E) -->
-    <rect x="172" y="102" width="168" height="308" fill="none" stroke="#2F9B8E" stroke-width="18"/>
-    <!-- Lower-third optical title logo baseline (#F5F6F2) -->
-    <rect x="216" y="346" width="80" height="16" fill="#F5F6F2"/>
-  </g>
+  <defs>
+    <linearGradient id="up-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#18181B"/>
+      <stop offset="100%" stop-color="#09090B"/>
+    </linearGradient>
+    <linearGradient id="up-teal" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2DD4BF"/>
+      <stop offset="100%" stop-color="#0D9488"/>
+    </linearGradient>
+    <linearGradient id="up-card" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#27272A"/>
+      <stop offset="100%" stop-color="#141417"/>
+    </linearGradient>
+  </defs>
+  <!-- Outer bezel -->
+  <rect width="512" height="512" rx="116" fill="url(#up-bg)"/>
+  <rect x="8" y="8" width="496" height="496" rx="108" fill="none" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="2"/>
+  <!-- Secondary widescreen backdrop card tilted subtly -->
+  <rect x="86" y="138" width="290" height="218" rx="30" transform="rotate(-8 231 247)" fill="#134E4A" stroke="#2DD4BF" stroke-opacity="0.35" stroke-width="3"/>
+  <!-- Primary 2:3 precision poster frame -->
+  <rect x="148" y="84" width="234" height="344" rx="34" fill="url(#up-card)" stroke="url(#up-teal)" stroke-width="10"/>
+  <!-- Inner hairline surface bevel -->
+  <rect x="164" y="100" width="202" height="312" rx="22" fill="none" stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="2"/>
+  <!-- Optical 4-point prism spark (logo/sharpness indicator) -->
+  <path d="M312 134 C312 152 318 158 336 158 C318 158 312 164 312 182 C312 164 306 158 288 158 C306 158 312 152 312 134 Z" fill="url(#up-teal)"/>
+  <!-- Clean rating dot badge top-left -->
+  <rect x="184" y="138" width="44" height="20" rx="10" fill="#2DD4BF" fill-opacity="0.22" stroke="#2DD4BF" stroke-width="2.5"/>
+  <!-- Precision optical title logo bar bottom-center -->
+  <rect x="192" y="352" width="146" height="22" rx="11" fill="#FAFAFA"/>
+  <rect x="228" y="384" width="74" height="9" rx="4.5" fill="#A1A1AA" fill-opacity="0.55"/>
 </svg>

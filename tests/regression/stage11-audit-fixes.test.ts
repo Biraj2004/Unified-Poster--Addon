@@ -10,6 +10,7 @@ vi.mock("cloudflare:workers", () => ({
 import workerEntrypoint from "../../src/index.ts";
 import { routeRequest } from "../../src/app.ts";
 import { handleArtworkRequest } from "../../src/routes/artwork.ts";
+import { handleSearchRequest } from "../../src/routes/search.ts";
 import { shouldSkipRegeneration, getFreshnessPolicy } from "../../src/cache/refresh.ts";
 import { validateMappingCandidate } from "../../src/identity/validate.ts";
 import { resolveBaseIdentity } from "../../src/identity/resolve.ts";
@@ -209,5 +210,61 @@ describe("Stage 11 independent audit fixes", () => {
     expect(res304.status).toBe(304);
     expect(res304.headers.get("etag")).toBe('"r2-etag-5g"');
     expect(res304.headers.get("x-unifiedposter-cache")).toBe("R2_HIT_304");
+  });
+
+  it("handles /api/search cleanly for TMDB + Kitsu and rejects empty queries", async () => {
+    const badRes = await handleSearchRequest(
+      new Request("https://poster.example.com/api/search?q="),
+      new URL("https://poster.example.com/api/search?q="),
+      { env: {}, fetchFn: async () => new Response("unused", { status: 500 }) },
+    );
+    expect(badRes.status).toBe(400);
+
+    const okRes = await handleSearchRequest(
+      new Request("https://poster.example.com/api/search?q=bleach", {
+        headers: { "x-tmdb-key": "user-tmdb-test" },
+      }),
+      new URL("https://poster.example.com/api/search?q=bleach"),
+      {
+        env: {},
+        fetchFn: async (url) => {
+          if (url.hostname === "api.themoviedb.org") {
+            return Response.json({
+              results: [
+                {
+                  id: 30984,
+                  media_type: "tv",
+                  name: "Bleach",
+                  first_air_date: "2004-10-05",
+                  poster_path: "/bleach.jpg",
+                  genre_ids: [16],
+                },
+              ],
+            });
+          }
+          if (url.hostname === "kitsu.io") {
+            return Response.json({
+              data: [
+                {
+                  id: "43078",
+                  attributes: {
+                    canonicalTitle: "Bleach: Thousand-Year Blood War",
+                    subtype: "TV",
+                    startDate: "2022-10-11",
+                    posterImage: { small: "https://media.kitsu.app/tybw.jpg" },
+                  },
+                },
+              ],
+            });
+          }
+          return new Response("not found", { status: 404 });
+        },
+      },
+    );
+    expect(okRes.status).toBe(200);
+    const data = (await okRes.json()) as { ok: boolean; results: Array<{ id: string }> };
+    expect(data.ok).toBe(true);
+    expect(data.results.some((r) => r.id === "tmdb:30984")).toBe(true);
+    expect(data.results.some((r) => r.id === "kitsu:43078")).toBe(true);
   });
 });

@@ -29,8 +29,10 @@ jobs:
 
       - name: Verify no committed secrets or private files
         run: |
-          if git ls-files | grep -E '^(\.dev\.vars|\.env|private/|catalog_configs)' ; then
-            echo "Forbidden private file tracked in Git"
+          forbidden=$(git ls-files | grep -E '^(\.dev\.vars($|\.)|\.env($|\.)|private/|catalog_configs)' | grep -vE '\.example$' || true)
+          if [ -n "$forbidden" ]; then
+            echo "Forbidden private file tracked in Git:"
+            echo "$forbidden"
             exit 1
           fi
           ! grep -rnE '(up1\.[A-Za-z0-9_-]{30,}|BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|TMDB_API_KEY=[A-Za-z0-9]{16,})' src tests guides docs

@@ -1,4 +1,28 @@
-# Configuration Reference
+# Configuration, API & Posters+ Baseline Reference
+
+## HTTP Endpoints
+
+| Route | Method | Auth | Purpose |
+|---|---|---|---|
+| `/` | `GET` | Public | Static configurator & live search preview (`docs/`) |
+| `/api/health` | `GET` | Public | Version, renderer compat, bindings & budget summary |
+| `/api/search` | `GET` | Public (rate-limited) | Search TMDB (via key/`x-tmdb-key`), Kitsu & Cinemeta for live preview |
+| `/api/setup` | `POST` | Same-Origin | Seals user API keys + profile query into AES-256-GCM `up1.` token |
+| `/api/diagnostics` | `GET` | `ADMIN_TOKEN` | Isolate usage snapshot & quota tier |
+| `/poster`, `/artwork` | `GET, HEAD, OPTIONS` | Optional `up1.` / `sig` | `2:3` portrait (`poster`, `regular`) or `16:9` landscape (`landscape`, `wide`); `shape=logo` delegates to `/logo` |
+| `/logo` | `GET, HEAD, OPTIONS` | Optional `up1.` / `sig` | Transparent standalone title logo (`image/png` or `image/webp`, never JPEG) |
+| `/thumbnail` | `GET, HEAD, OPTIONS` | Optional `up1.` / `sig` | On-demand `16:9` episode still with verified filler/canon & rating overlays |
+
+## Ready-to-Copy Client URL Templates
+
+- **UnifiedMeta (`UNI-Metadata-Sync`):** `https://<host>/poster?id={id}&tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&type={type}&shape={shape}`
+- **AIOMetadata / Nuvio:** `https://<host>/poster?tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&stremio_id={id}&type={type}&shape={shape}`
+- **Standalone Logo:** `https://<host>/logo?id={id}&tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&type={type}`
+- **Episode Thumbnail:** `https://<host>/thumbnail?id={id}&tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&type={type}&season={season}&episode={episode}`
+
+> Note: `shape=square` intentionally returns HTTP `400 unsupported_shape` so Nuvio and UnifiedMeta retain native square artwork untouched.
+
+---
 
 ## Render Query Parameters (`src/config/normalize.ts`)
 

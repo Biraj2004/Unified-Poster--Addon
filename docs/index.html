@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#145c54" />
+    <meta name="theme-color" content="#0d9488" />
     <meta
       name="description"
       content="Identity-first Cloudflare Worker artwork, transparent title logo, and episode thumbnail configurator by Biraj Sarkar."
@@ -21,7 +21,7 @@
     <link rel="icon" href="./logo.png" sizes="512x512" type="image/png" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" sizes="180x180" />
     <link rel="manifest" href="./site.webmanifest" />
-    <title>UnifiedPoster — Configuration &amp; Preview</title>
+    <title>UnifiedPoster — Configuration &amp; Live Preview</title>
     <link rel="stylesheet" href="./styles/app.css" />
   </head>
   <body>
@@ -31,35 +31,48 @@
       <div class="topbar-inner">
         <div class="brand">
           <div class="brand-title-row">
-            <img class="brand-mark" src="./logo.svg" alt="" width="34" height="34" />
+            <img class="brand-mark" src="./logo.svg" alt="" width="36" height="36" />
             <div class="brand-text">
               <div class="brand-heading-line">
                 <h1>UnifiedPoster</h1>
                 <span class="version-chip">v0.1.0</span>
               </div>
-              <p>Cloudflare-native movie, television, and anime artwork service</p>
+              <p>Identity-first Cloudflare artwork, title logo &amp; thumbnail engine</p>
             </div>
           </div>
         </div>
 
-        <nav class="topbar-actions" aria-label="Quick navigation and external links">
-          <a class="nav-link" href="#config-heading">Config</a>
-          <a class="nav-link" href="#preview-heading">Preview</a>
+        <nav class="topbar-actions" aria-label="Primary navigation and external references">
+          <a class="nav-link" href="#config-heading">Configure</a>
+          <a class="nav-link" href="#preview-heading">Live Preview</a>
           <a
-            class="nav-link external"
+            class="nav-link"
             href="https://github.com/Biraj2004/UNI-Metadata-Sync"
             target="_blank"
             rel="noopener noreferrer"
-            >UnifiedMeta</a
           >
+            <span>UnifiedMeta</span>
+            <svg class="icon-14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M7 17 17 7"></path>
+              <path d="M7 7h10v10"></path>
+            </svg>
+          </a>
           <a
-            class="nav-link external"
+            class="nav-link"
             href="https://github.com/UmbraProjects/PostersPlus/blob/dev/URL_REFERENCE.md"
             target="_blank"
             rel="noopener noreferrer"
-            >Posters+ Ref</a
           >
-          <div id="health-status" class="status-pill" aria-live="polite">Checking worker...</div>
+            <span>Posters+ Spec</span>
+            <svg class="icon-14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M7 17 17 7"></path>
+              <path d="M7 7h10v10"></path>
+            </svg>
+          </a>
+          <div id="health-status" class="status-pill" aria-live="polite">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="health-text">Checking worker...</span>
+          </div>
         </nav>
       </div>
     </header>
@@ -68,77 +81,119 @@
       <main class="container">
         <section class="panel" id="section-config" aria-labelledby="config-heading">
           <div class="section-head">
-            <h2 id="config-heading">Profile Configuration</h2>
+            <div>
+              <span class="section-eyebrow">Profile &amp; Templates</span>
+              <h2 id="config-heading">Artwork Configuration</h2>
+            </div>
             <span class="subtle-meta">Zero browser storage · Zero telemetry</span>
           </div>
 
           <div class="notice">
-            Provider keys entered below are sealed into an AES-256-GCM <code>up1.</code> path token via
-            <code>POST /api/setup</code> on your Worker origin and are never written to browser storage or non-secret exports.
+            <svg class="icon-16 notice-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+            <span>
+              Optional provider keys are sealed into AES-256-GCM <code>up1.</code> path tokens via
+              <code>POST /api/setup</code> on your Worker origin and never written to cookies or local storage.
+            </span>
           </div>
 
           <form id="config-form" autocomplete="off" novalidate>
             <div class="field-grid">
               <div class="field field-wide">
-                <label for="cfg-worker-url">Worker Base URL (required when hosted on GitHub Pages)</label>
+                <label for="cfg-worker-url">Worker Base URL</label>
                 <input
                   id="cfg-worker-url"
                   type="url"
                   inputmode="url"
                   placeholder="https://unifiedposter.your-subdomain.workers.dev"
                 />
-                <span class="field-hint">Leave blank on Worker host to use the current origin automatically.</span>
+                <span class="field-hint">Optional on Worker origin; enter deployed Worker URL when using GitHub Pages.</span>
               </div>
+
               <div class="field">
-                <label for="cfg-psa">Anime Poster Source (psa)</label>
-                <select id="cfg-psa">
-                  <option value="tvdb" selected>TVDB (Baseline)</option>
-                  <option value="tmdb">TMDB</option>
-                  <option value="fanart">Fanart.tv</option>
-                  <option value="native">Native (Kitsu / AniList)</option>
-                </select>
+                <label id="lbl-psa" for="btn-select-psa">Anime Poster Source (psa)</label>
+                <input type="hidden" id="cfg-psa" value="tvdb" />
+                <div class="custom-select" data-input="cfg-psa">
+                  <button type="button" id="btn-select-psa" class="select-trigger" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="lbl-psa btn-select-psa">
+                    <span class="select-value">TVDB</span>
+                    <span class="select-meta">Baseline</span>
+                    <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+                  </button>
+                  <ul class="select-menu" role="listbox" aria-labelledby="lbl-psa" hidden>
+                    <li role="option" data-value="tvdb" data-label="TVDB" data-meta="Baseline" aria-selected="true"><span>TVDB</span><span class="opt-meta">Baseline</span></li>
+                    <li role="option" data-value="tmdb" data-label="TMDB" data-meta="Series / Film" aria-selected="false"><span>TMDB</span><span class="opt-meta">Series / Film</span></li>
+                    <li role="option" data-value="fanart" data-label="Fanart.tv" data-meta="Textless" aria-selected="false"><span>Fanart.tv</span><span class="opt-meta">Textless</span></li>
+                    <li role="option" data-value="native" data-label="Native" data-meta="Kitsu / AniList" aria-selected="false"><span>Native</span><span class="opt-meta">Kitsu / AniList</span></li>
+                  </ul>
+                </div>
               </div>
+
               <div class="field">
-                <label for="cfg-apa">Anime Provider Source (apa)</label>
-                <select id="cfg-apa">
-                  <option value="tvdb" selected>TVDB (Baseline)</option>
-                  <option value="tmdb">TMDB</option>
-                  <option value="fanart">Fanart.tv</option>
-                  <option value="native">Native</option>
-                </select>
+                <label id="lbl-apa" for="btn-select-apa">Anime Backdrop / Logo (apa)</label>
+                <input type="hidden" id="cfg-apa" value="tvdb" />
+                <div class="custom-select" data-input="cfg-apa">
+                  <button type="button" id="btn-select-apa" class="select-trigger" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="lbl-apa btn-select-apa">
+                    <span class="select-value">TVDB</span>
+                    <span class="select-meta">Baseline</span>
+                    <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+                  </button>
+                  <ul class="select-menu" role="listbox" aria-labelledby="lbl-apa" hidden>
+                    <li role="option" data-value="tvdb" data-label="TVDB" data-meta="Baseline" aria-selected="true"><span>TVDB</span><span class="opt-meta">Baseline</span></li>
+                    <li role="option" data-value="tmdb" data-label="TMDB" data-meta="Multi-lang" aria-selected="false"><span>TMDB</span><span class="opt-meta">Multi-lang</span></li>
+                    <li role="option" data-value="fanart" data-label="Fanart.tv" data-meta="Clearlogos" aria-selected="false"><span>Fanart.tv</span><span class="opt-meta">Clearlogos</span></li>
+                    <li role="option" data-value="native" data-label="Native" data-meta="Kitsu / AniList" aria-selected="false"><span>Native</span><span class="opt-meta">Kitsu / AniList</span></li>
+                  </ul>
+                </div>
               </div>
+
               <div class="field">
-                <label for="cfg-preset">Dimension Preset</label>
-                <select id="cfg-preset">
-                  <option value="compact">Compact (300x450 / 320x180)</option>
-                  <option value="standard" selected>Standard (500x750 / 640x360)</option>
-                  <option value="large">Large (600x900 / 960x540)</option>
-                </select>
+                <label id="lbl-preset" for="btn-select-preset">Dimension Preset</label>
+                <input type="hidden" id="cfg-preset" value="standard" />
+                <div class="custom-select" data-input="cfg-preset">
+                  <button type="button" id="btn-select-preset" class="select-trigger" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="lbl-preset btn-select-preset">
+                    <span class="select-value">Standard</span>
+                    <span class="select-meta">500×750</span>
+                    <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+                  </button>
+                  <ul class="select-menu" role="listbox" aria-labelledby="lbl-preset" hidden>
+                    <li role="option" data-value="compact" data-label="Compact" data-meta="300×450 · Fast 5G" aria-selected="false"><span>Compact</span><span class="opt-meta">300×450 · Fast 5G</span></li>
+                    <li role="option" data-value="standard" data-label="Standard" data-meta="500×750" aria-selected="true"><span>Standard</span><span class="opt-meta">500×750</span></li>
+                    <li role="option" data-value="large" data-label="Large" data-meta="600×900 · TV" aria-selected="false"><span>Large</span><span class="opt-meta">600×900 · TV</span></li>
+                  </ul>
+                </div>
               </div>
+
               <div class="field">
-                <label for="cfg-fmt">Output Format</label>
-                <select id="cfg-fmt">
-                  <option value="webp" selected>WebP (Recommended)</option>
-                  <option value="jpeg">JPEG</option>
-                  <option value="png">PNG</option>
-                </select>
+                <label id="lbl-fmt" for="btn-select-fmt">Output Format</label>
+                <input type="hidden" id="cfg-fmt" value="webp" />
+                <div class="custom-select" data-input="cfg-fmt">
+                  <button type="button" id="btn-select-fmt" class="select-trigger" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="lbl-fmt btn-select-fmt">
+                    <span class="select-value">WebP</span>
+                    <span class="select-meta">Smallest</span>
+                    <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+                  </button>
+                  <ul class="select-menu" role="listbox" aria-labelledby="lbl-fmt" hidden>
+                    <li role="option" data-value="webp" data-label="WebP" data-meta="Smallest" aria-selected="true"><span>WebP</span><span class="opt-meta">Smallest</span></li>
+                    <li role="option" data-value="jpeg" data-label="JPEG" data-meta="Universal" aria-selected="false"><span>JPEG</span><span class="opt-meta">Universal</span></li>
+                    <li role="option" data-value="png" data-label="PNG" data-meta="Lossless Alpha" aria-selected="false"><span>PNG</span><span class="opt-meta">Lossless Alpha</span></li>
+                  </ul>
+                </div>
               </div>
+
               <div class="field">
                 <label for="cfg-lp">Logo Language Priority (lp)</label>
-                <input
-                  id="cfg-lp"
-                  type="text"
-                  value="native_if_original,native,english,original"
-                  spellcheck="false"
-                />
+                <input id="cfg-lp" type="text" value="native_if_original,native,english,original" spellcheck="false" />
               </div>
+
               <div class="field">
                 <label for="cfg-ol">Preferred Language (ol)</label>
                 <input id="cfg-ol" type="text" value="en" maxlength="10" spellcheck="false" />
               </div>
             </div>
 
-            <h3>Ratings &amp; Layout</h3>
+            <h3>Ratings &amp; Logo Treatment</h3>
             <div class="field-grid">
               <div class="field">
                 <label for="cfg-mw">Movie Rating Weights (mw)</label>
@@ -148,20 +203,38 @@
                 <label for="cfg-tw">TV Rating Weights (tw)</label>
                 <input id="cfg-tw" type="text" value="tk:.8,rt:.2" spellcheck="false" />
               </div>
+
               <div class="field">
-                <label for="cfg-lfit">Logo Fitting (lfit)</label>
-                <select id="cfg-lfit">
-                  <option value="optical" selected>Optical Ink Fitting</option>
-                  <option value="box">Bounding Box</option>
-                </select>
+                <label id="lbl-lfit" for="btn-select-lfit">Logo Fitting (lfit)</label>
+                <input type="hidden" id="cfg-lfit" value="optical" />
+                <div class="custom-select" data-input="cfg-lfit">
+                  <button type="button" id="btn-select-lfit" class="select-trigger" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="lbl-lfit btn-select-lfit">
+                    <span class="select-value">Optical Fit</span>
+                    <span class="select-meta">Balanced</span>
+                    <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+                  </button>
+                  <ul class="select-menu" role="listbox" aria-labelledby="lbl-lfit" hidden>
+                    <li role="option" data-value="optical" data-label="Optical Fit" data-meta="Balanced" aria-selected="true"><span>Optical Fit</span><span class="opt-meta">Balanced</span></li>
+                    <li role="option" data-value="box" data-label="Bounding Box" data-meta="Strict Contain" aria-selected="false"><span>Bounding Box</span><span class="opt-meta">Strict Contain</span></li>
+                  </ul>
+                </div>
               </div>
+
               <div class="field">
-                <label for="cfg-lsh">Logo Shadow (lsh)</label>
-                <select id="cfg-lsh">
-                  <option value="soft" selected>Soft Scrim</option>
-                  <option value="strong">Strong Scrim</option>
-                  <option value="off">Off</option>
-                </select>
+                <label id="lbl-lsh" for="btn-select-lsh">Logo Contrast Scrim (lsh)</label>
+                <input type="hidden" id="cfg-lsh" value="soft" />
+                <div class="custom-select" data-input="cfg-lsh">
+                  <button type="button" id="btn-select-lsh" class="select-trigger" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="lbl-lsh btn-select-lsh">
+                    <span class="select-value">Soft Scrim</span>
+                    <span class="select-meta">Default</span>
+                    <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+                  </button>
+                  <ul class="select-menu" role="listbox" aria-labelledby="lbl-lsh" hidden>
+                    <li role="option" data-value="soft" data-label="Soft Scrim" data-meta="Default" aria-selected="true"><span>Soft Scrim</span><span class="opt-meta">Default</span></li>
+                    <li role="option" data-value="strong" data-label="Strong Scrim" data-meta="High Contrast" aria-selected="false"><span>Strong Scrim</span><span class="opt-meta">High Contrast</span></li>
+                    <li role="option" data-value="off" data-label="Off" data-meta="Unshaded" aria-selected="false"><span>Off</span><span class="opt-meta">Unshaded</span></li>
+                  </ul>
+                </div>
               </div>
             </div>
 
@@ -181,7 +254,20 @@
             </div>
 
             <details id="advanced-settings">
-              <summary>Advanced Logo Geometry &amp; Optional Provider Keys</summary>
+              <summary>
+                <svg class="icon-16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="4" y1="21" x2="4" y2="14"></line>
+                  <line x1="4" y1="10" x2="4" y2="3"></line>
+                  <line x1="12" y1="21" x2="12" y2="12"></line>
+                  <line x1="12" y1="8" x2="12" y2="3"></line>
+                  <line x1="20" y1="21" x2="20" y2="16"></line>
+                  <line x1="20" y1="12" x2="20" y2="3"></line>
+                  <line x1="1" y1="14" x2="7" y2="14"></line>
+                  <line x1="9" y1="8" x2="15" y2="8"></line>
+                  <line x1="17" y1="16" x2="23" y2="16"></line>
+                </svg>
+                <span>Advanced Logo Geometry &amp; Optional Provider Keys</span>
+              </summary>
               <div class="field-grid details-grid">
                 <div class="field">
                   <label for="cfg-lmwr">Max Logo Width Ratio (lmwr)</label>
@@ -196,38 +282,49 @@
                   <input id="cfg-lbr" type="number" step="0.01" min="0.02" max="0.25" value="0.07" />
                 </div>
                 <div class="field">
-                  <label for="cfg-bp">Landscape Badge Corner (bp)</label>
-                  <select id="cfg-bp">
-                    <option value="top_left" selected>Top Left</option>
-                    <option value="top_right">Top Right</option>
-                    <option value="bottom_left">Bottom Left</option>
-                    <option value="bottom_right">Bottom Right</option>
-                    <option value="hidden">Hidden</option>
-                  </select>
+                  <label id="lbl-bp" for="btn-select-bp">Landscape Badge Corner (bp)</label>
+                  <input type="hidden" id="cfg-bp" value="top_left" />
+                  <div class="custom-select" data-input="cfg-bp">
+                    <button type="button" id="btn-select-bp" class="select-trigger" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="lbl-bp btn-select-bp">
+                      <span class="select-value">Top Left</span>
+                      <span class="select-meta">Default</span>
+                      <svg class="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+                    </button>
+                    <ul class="select-menu" role="listbox" aria-labelledby="lbl-bp" hidden>
+                      <li role="option" data-value="top_left" data-label="Top Left" data-meta="Default" aria-selected="true"><span>Top Left</span><span class="opt-meta">Default</span></li>
+                      <li role="option" data-value="top_right" data-label="Top Right" data-meta="Alternate" aria-selected="false"><span>Top Right</span><span class="opt-meta">Alternate</span></li>
+                      <li role="option" data-value="bottom_left" data-label="Bottom Left" data-meta="Lower" aria-selected="false"><span>Bottom Left</span><span class="opt-meta">Lower</span></li>
+                      <li role="option" data-value="bottom_right" data-label="Bottom Right" data-meta="Lower" aria-selected="false"><span>Bottom Right</span><span class="opt-meta">Lower</span></li>
+                      <li role="option" data-value="hidden" data-label="Hidden" data-meta="Clean Frame" aria-selected="false"><span>Hidden</span><span class="opt-meta">Clean Frame</span></li>
+                    </ul>
+                  </div>
                 </div>
                 <div class="field">
                   <label for="key-tmdb">TMDB API Key (optional)</label>
-                  <input id="key-tmdb" type="password" autocomplete="off" />
+                  <input id="key-tmdb" type="password" autocomplete="off" placeholder="Used for search & artwork" />
                 </div>
                 <div class="field">
                   <label for="key-tvdb">TVDB API Key (optional)</label>
-                  <input id="key-tvdb" type="password" autocomplete="off" />
+                  <input id="key-tvdb" type="password" autocomplete="off" placeholder="Baseline anime posters" />
                 </div>
                 <div class="field">
                   <label for="key-mdblist">MDBList API Key (optional)</label>
-                  <input id="key-mdblist" type="password" autocomplete="off" />
+                  <input id="key-mdblist" type="password" autocomplete="off" placeholder="Weighted critic/user scores" />
                 </div>
                 <div class="field">
                   <label for="key-fanart">Fanart.tv Key (optional)</label>
-                  <input id="key-fanart" type="password" autocomplete="off" />
+                  <input id="key-fanart" type="password" autocomplete="off" placeholder="HD clearlogos & textless" />
                 </div>
               </div>
             </details>
 
             <div class="btn-row">
-              <button type="button" id="btn-generate" class="btn primary">Generate Integration URLs</button>
+              <button type="button" id="btn-generate" class="btn primary">
+                <svg class="icon-16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
+                <span>Generate Integration URLs</span>
+              </button>
               <button type="button" id="btn-export" class="btn">Export Non-Secret JSON</button>
-              <button type="button" id="btn-import" class="btn">Import Config JSON</button>
+              <button type="button" id="btn-import" class="btn">Import JSON</button>
             </div>
             <div id="setup-feedback" class="feedback-line muted-note" aria-live="polite"></div>
           </form>
@@ -265,10 +362,40 @@
         </section>
 
         <aside class="panel preview-panel" id="section-preview" aria-labelledby="preview-heading">
-          <h2 id="preview-heading">Layout &amp; Safe-Region Preview</h2>
-          <p class="muted-note">
-            Approximate local CSS composition preview (zero Cloudflare Images transformations consumed).
-          </p>
+          <div class="section-head">
+            <div>
+              <span class="section-eyebrow">Live Search &amp; Inspector</span>
+              <h2 id="preview-heading">Real Artwork Preview</h2>
+            </div>
+            <span id="preview-status-chip" class="status-chip">Local Layout</span>
+          </div>
+
+          <div class="search-box-wrap">
+            <label for="search-query" class="sr-only">Search movie, series, or anime title</label>
+            <div class="search-input-row">
+              <div class="search-input-inner">
+                <svg class="icon-16 search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="11" cy="11" r="8"></circle>
+                  <path d="m21 21-4.3-4.3"></path>
+                </svg>
+                <input
+                  id="search-query"
+                  type="search"
+                  placeholder="Search title (e.g. Inception, Bleach, One Piece)..."
+                  autocomplete="off"
+                />
+              </div>
+              <button type="button" id="btn-search" class="btn primary">Search</button>
+            </div>
+            <div id="search-results" class="search-results" role="listbox" aria-label="Search results" hidden></div>
+
+            <div class="quick-picks" aria-label="Quick preview samples">
+              <button type="button" class="quick-pill" data-id="tt1375666" data-type="movie" data-title="Inception (2010)">Inception</button>
+              <button type="button" class="quick-pill" data-id="kitsu:43078" data-type="series" data-title="Bleach: TYBW">Bleach TYBW</button>
+              <button type="button" class="quick-pill" data-id="kitsu:12" data-type="series" data-title="One Piece">One Piece</button>
+              <button type="button" class="quick-pill" data-id="kitsu:42586" data-type="movie" data-title="Demon Slayer: Mugen Train">Mugen Train</button>
+            </div>
+          </div>
 
           <div class="tabs" role="group" aria-label="Preview Shape">
             <button type="button" class="btn shape-tab" data-shape="poster" aria-pressed="true">Portrait</button>
@@ -277,14 +404,18 @@
             <button type="button" class="btn shape-tab" data-shape="thumbnail" aria-pressed="false">Episode</button>
           </div>
 
-          <label class="checkbox-row" for="toggle-safe">
-            <input id="toggle-safe" type="checkbox" />
-            <span>Show Subject Safe Zone &amp; Logo Bounds</span>
-          </label>
+          <div class="preview-options-row">
+            <label class="checkbox-row" for="toggle-safe">
+              <input id="toggle-safe" type="checkbox" />
+              <span>Subject Safe Zone</span>
+            </label>
+            <button type="button" id="btn-clear-title" class="btn btn-sm" hidden>Reset Mockup</button>
+          </div>
 
           <div class="preview-stage">
             <div class="preview-slot">
               <div id="preview-canvas" class="canvas-frame">
+                <img id="preview-real-img" class="preview-real-img" alt="" hidden />
                 <div class="preview-subject-box" aria-hidden="true"></div>
                 <div id="preview-badge" class="preview-badge">8.7</div>
                 <div id="preview-logo" class="preview-logo soft-shadow">UNIFIED TITLE</div>
@@ -321,8 +452,8 @@
       aria-label="Scroll back to top"
       hidden
     >
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <polyline points="18 15 12 9 6 15"></polyline>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m18 15-6-6-6 6"></path>
       </svg>
     </button>
 
