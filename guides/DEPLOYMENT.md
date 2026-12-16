@@ -22,7 +22,7 @@
 1. Authenticate CLI: `npx cf auth login`
 2. Verify `ALLOW_PAID_SERVICES="false"` and default project caps (`10,000` req/day [`10%`], `3,000` Images transforms/mo) leave full headroom for `UNI-Metadata-Sync`.
 3. **(Optional — Skip unless enabling R2 Mode):** Provision dedicated R2 bucket `unifiedposter-artwork`: `npx cf r2 buckets create unifiedposter-artwork` (do **not** touch `UNI-Metadata-Sync` buckets or DNS).
-4. Set Worker secrets (`cf workers secrets update <NAME> --worker unifiedposter --type secret_text --text "<value>"` or Cloudflare Dashboard -> Worker -> Settings -> Variables and Secrets):
+4. Set Worker secrets (`npm run deploy:setup` on Windows PowerShell syncs keys automatically from gitignored `.dev.vars` without echoing values, or manually via `cf workers secrets update <NAME> --worker unifiedposter --type secret_text --text "<value>"` / Cloudflare Dashboard -> Worker -> Settings -> Variables and Secrets):
    - Required security: `ADMIN_TOKEN` (32+ hex bytes), `POSTER_SIGNING_SECRET` (32+ hex bytes)
    - Artwork keys: `TMDB_API_KEY`, `FANART_API_KEY`, optional `TVDB_API_KEY`, `MDBLIST_API_KEY`
 5. Deploy Worker:
