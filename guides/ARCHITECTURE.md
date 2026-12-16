@@ -26,7 +26,7 @@
 4. **Crest & Wide Logo Engine (`src/logos/`):**
    - Enforces title logos only (rejects studio/network/SVG badges), smooths aspect scoring for `1.0:1+` crest/emblem logos alongside horizontal wordmarks, weights community votes (`voteAverage * 4` + `+12` for voted logos), prevents double-texting on already-titled posters, and preserves alpha PNG/WebP on `/logo`.
 5. **Episode Stills Parity (`src/artwork/thumbnails.ts`, `src/routes/thumbnail.ts`):**
-   - Mirrors `NuvioWebEnhanced`'s `PLACEHOLDER_EPISODE_THUMBNAIL` filter (`missing_thumbnail`, `no_thumbnail`, `placeholder_thumbnail`, etc.) before looking up `still` stills, allowing clean backfill from verified aligned TMDB episode stills.
+   - Mirrors `UNI-Metadata-Sync` and `NuvioWebEnhanced`'s `PLACEHOLDER_EPISODE_THUMBNAIL` filter (`missing_thumbnail`, `no_thumbnail`, `placeholder_thumbnail`, etc.) before looking up `still` stills, allowing clean backfill from verified aligned TMDB episode stills.
 
 ## 3. Multi-Layer Cache, Freshness & Shared Quota Protection
 

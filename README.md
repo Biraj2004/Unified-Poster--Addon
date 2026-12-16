@@ -80,7 +80,7 @@ Install **only [`UnifiedMeta`](https://uni-metadata-sync.newkid.workers.dev/)** 
    https://<your-worker>.workers.dev/up1.<token>/poster?id={id}&tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&type={type}&shape={shape}
    ```
 3. Paste that single URL into `UNI-Metadata-Sync`'s Custom Poster URL field (leaving `&fb=` omitted).
-4. **Why it stays resilient:** `UNI-Metadata-Sync` wraps poster fetches with a `4.5 s` budget (`4.2 s` inside UnifiedPoster), strips credential query strings automatically, caches posters cleanly at the edge (`1d`/`7d` SWR), and falls back immediately to native provider posters if UnifiedPoster returns `404`/`503`. Meanwhile, episode thumbnails (`/thumbnail`) mirror [`NuvioWebEnhanced`](https://github.com/Biraj2004/nuvio-web-enhanced)'s placeholder filter so fake `missing_thumbnail.png` URLs are stripped and replaced with aligned TMDB stills.
+4. **Why it stays resilient:** `UNI-Metadata-Sync` wraps poster fetches with a `4.5 s` budget (`4.2 s` inside UnifiedPoster), strips credential query strings automatically, caches posters cleanly at the edge (`1d`/`7d` SWR), and falls back immediately to native provider posters if UnifiedPoster returns `404`/`503`. Across all layers, [`UNI-Metadata-Sync`](https://github.com/Biraj2004/UNI-Metadata-Sync), [`NuvioWebEnhanced`](https://github.com/Biraj2004/nuvio-web-enhanced), and UnifiedPoster (`/thumbnail`) share the same placeholder filter—stripping fake `missing_thumbnail.png` URLs so clients receive clean stills while enforcing UTC-safe `+1 TBA` episode rosters.
 
 ---
 
