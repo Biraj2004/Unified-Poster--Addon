@@ -1,13 +1,22 @@
 <#
 .SYNOPSIS
-Deploys UnifiedPoster to Cloudflare Workers Free and syncs Worker secrets from local .dev.vars
-without echoing secret values to stdout or requiring a payment card.
+Atomically deploys UnifiedPoster to Cloudflare Workers Free and uploads only the allowed
+runtime secrets from local .dev.vars via an ephemeral gitignored --secrets-file JSON,
+never passing secrets in CLI flags, never uploading local test manifest URLs, and never
+echoing secret values to stdout.
 #>
+
+param(
+  [switch]$Lock
+)
 
 $ErrorActionPreference = "Stop"
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 Push-Location $repoRoot
+
+$tempSecretsPath = Join-Path $repoRoot ".cloudflare\.deploy-secrets.json"
+$prevLockEnv = $env:REQUIRE_SIGNED_PUBLIC_URLS
 
 try {
   Write-Host "1/4 Checking Cloudflare CLI authentication..."
@@ -26,7 +35,7 @@ try {
     exit 1
   }
 
-  Write-Host "2/4 Reading secret keys from local .dev.vars (values redacted)..."
+  Write-Host "2/4 Filtering allowed runtime secrets from local .dev.vars (values redacted)..."
   $vars = @{}
   foreach ($line in Get-Content -Path $devVarsPath -Encoding UTF8) {
     $trimmed = $line.Trim()
@@ -56,31 +65,59 @@ try {
     "MAL_CLIENT_ID"
   )
 
-  Write-Host "3/4 Deploying UnifiedPoster Worker (card-free Workers Free + Images Free)..."
-  & npm run deploy
+  $secretPayload = @{}
+  $syncedNames = @()
+  foreach ($secretName in $allowedSecrets) {
+    if ($vars.ContainsKey($secretName)) {
+      $secretPayload[$secretName] = $vars[$secretName]
+      $syncedNames += $secretName
+    }
+  }
+
+  if (-not $secretPayload.ContainsKey("ADMIN_TOKEN") -or -not $secretPayload.ContainsKey("POSTER_SIGNING_SECRET")) {
+    throw "ADMIN_TOKEN and POSTER_SIGNING_SECRET must both be non-empty in .dev.vars before deploying."
+  }
+
+  $cfDir = Split-Path -Parent $tempSecretsPath
+  if (-not (Test-Path $cfDir)) {
+    New-Item -ItemType Directory -Path $cfDir -Force | Out-Null
+  }
+  $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+  [System.IO.File]::WriteAllText($tempSecretsPath, ($secretPayload | ConvertTo-Json -Compress), $utf8NoBom)
+
+  $shouldLock = $Lock.IsPresent -or ($vars["REQUIRE_SIGNED_PUBLIC_URLS"] -eq "true")
+  $env:REQUIRE_SIGNED_PUBLIC_URLS = if ($shouldLock) { "true" } else { "false" }
+
+  Write-Host ("3/4 Atomically deploying UnifiedPoster Worker (Free mode, locked=" + $env:REQUIRE_SIGNED_PUBLIC_URLS + ")...")
+  Write-Host ("    Secret bindings included: " + ($syncedNames -join ", "))
+  & npx cf deploy --secrets-file $tempSecretsPath
   if ($LASTEXITCODE -ne 0) {
     throw "Cloudflare Worker deployment failed."
   }
 
-  Write-Host "4/4 Syncing configured secrets to Worker 'unifiedposter'..."
-  foreach ($secretName in $allowedSecrets) {
-    if ($vars.ContainsKey($secretName)) {
-      $secretVal = $vars[$secretName]
-      & npx cf workers secrets update $secretName --worker unifiedposter --type secret_text --text $secretVal | Out-Null
-      if ($LASTEXITCODE -ne 0) {
-        throw "Failed to sync secret '$secretName'."
-      }
-      Write-Host "  - Synced $secretName"
-    }
-  }
-
   Write-Host ""
-  Write-Host "Deployment and secret sync completed."
-  Write-Host "Next recommended lockdown steps:"
-  Write-Host "  1. Open your deployed Worker URL (https://unifiedposter.<your-subdomain>.workers.dev/)."
-  Write-Host "  2. Generate your sealed /up1.<token>/poster?... Global One-URL template."
-  Write-Host "  3. Set REQUIRE_SIGNED_PUBLIC_URLS='true' in Worker Variables (Cloudflare Dashboard -> Settings -> Variables and Secrets)"
-  Write-Host "     so strangers and bots cannot use server keys or free-tier quota."
+  Write-Host "4/4 Deployment and atomic secret upload succeeded."
+  if ($shouldLock) {
+    Write-Host "Worker is LOCKED (REQUIRE_SIGNED_PUBLIC_URLS='true'):"
+    Write-Host "  - Unsigned /poster, /logo, /thumbnail requests -> 403 signature_required"
+    Write-Host "  - Public /api/setup without ADMIN_TOKEN -> 403 setup_locked"
+    Write-Host "  - Server-key /api/search without ADMIN_TOKEN or user key -> 403 search_locked"
+    Write-Host "  - Only your sealed /up1.<token>/... URLs work."
+  } else {
+    Write-Host "Next steps to lock your Worker permanently against strangers/bots:"
+    Write-Host "  1. Open https://unifiedposter.<your-subdomain>.workers.dev/ in your browser."
+    Write-Host "  2. Enter your ADMIN_TOKEN (optional: leave provider boxes blank to use Worker Secrets) and click Generate."
+    Write-Host "  3. Copy your sealed /up1.<token>/poster?... Global One-URL into UnifiedMeta."
+    Write-Host "  4. Run: npm run deploy:lock"
+  }
 } finally {
+  if ($null -eq $prevLockEnv) {
+    Remove-Item Env:REQUIRE_SIGNED_PUBLIC_URLS -ErrorAction SilentlyContinue
+  } else {
+    $env:REQUIRE_SIGNED_PUBLIC_URLS = $prevLockEnv
+  }
+  if (Test-Path $tempSecretsPath) {
+    Remove-Item -Path $tempSecretsPath -Force -ErrorAction SilentlyContinue
+  }
   Pop-Location
 }

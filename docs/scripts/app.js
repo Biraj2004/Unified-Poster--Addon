@@ -617,11 +617,16 @@ async function generateTemplates() {
     fanartApiKey: $("key-fanart").value.trim() || undefined,
   };
 
-  const hasAnyKey = Boolean(
-    payload.tmdbApiKey || payload.tvdbApiKey || payload.mdblistApiKey || payload.fanartApiKey,
+  const adminToken = $("key-admin") ? $("key-admin").value.trim() : "";
+  const shouldSeal = Boolean(
+    payload.tmdbApiKey ||
+      payload.tvdbApiKey ||
+      payload.mdblistApiKey ||
+      payload.fanartApiKey ||
+      adminToken,
   );
 
-  if (!hasAnyKey) {
+  if (!shouldSeal) {
     $("tpl-unifiedmeta").value = `${workerOrigin}/poster?id={id}&tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&type={type}&shape={shape}&${queryPreset}`;
     $("tpl-aiometadata").value = `${workerOrigin}/poster?tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&stremio_id={id}&type={type}&shape={shape}&${queryPreset}`;
     $("tpl-logo").value = `${workerOrigin}/logo?id={id}&tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&type={type}&${queryPreset}`;
@@ -635,7 +640,6 @@ async function generateTemplates() {
   feedback.textContent = "Sealing private configuration...";
   try {
     const setupHeaders = { "content-type": "application/json" };
-    const adminToken = $("key-admin") ? $("key-admin").value.trim() : "";
     if (adminToken) setupHeaders["x-admin-token"] = adminToken;
     const res = await fetch(`${workerOrigin}/api/setup`, {
       method: "POST",

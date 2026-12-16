@@ -289,4 +289,55 @@ describe("Stage 11 independent audit fixes", () => {
     const pngBytes = new Uint8Array(await placeholderRes.arrayBuffer());
     expect(pngBytes.slice(0, 4)).toEqual(new Uint8Array([0x89, 0x50, 0x4e, 0x47]));
   });
+
+  it("enforces full private Worker lockdown under REQUIRE_SIGNED_PUBLIC_URLS=true while allowing admin up1. preset sealing", async () => {
+    const lockedEnv = {
+      REQUIRE_SIGNED_PUBLIC_URLS: "true",
+      ADMIN_TOKEN: "admin-secret-lock-64",
+      POSTER_SIGNING_SECRET: "signing-secret-lock-64",
+      TMDB_API_KEY: "server-tmdb-secret",
+    };
+
+    const unauthPoster = await routeRequest(
+      new Request("https://poster.example.com/poster?id=tt1375666&type=movie"),
+      lockedEnv,
+    );
+    expect(unauthPoster.status).toBe(403);
+    expect(((await unauthPoster.json()) as { error: string }).error).toBe("signature_required");
+
+    const unauthSearch = await routeRequest(
+      new Request("https://poster.example.com/api/search?q=conan"),
+      lockedEnv,
+    );
+    expect(unauthSearch.status).toBe(403);
+    expect(((await unauthSearch.json()) as { error: string }).error).toBe("search_locked");
+
+    const unauthSetup = await routeRequest(
+      new Request("https://poster.example.com/api/setup", {
+        method: "POST",
+        headers: { origin: "https://poster.example.com", "content-type": "application/json" },
+        body: JSON.stringify({ queryPreset: "psa=tvdb" }),
+      }),
+      lockedEnv,
+    );
+    expect(unauthSetup.status).toBe(403);
+    expect(((await unauthSetup.json()) as { error: string }).error).toBe("setup_locked");
+
+    const adminSetup = await routeRequest(
+      new Request("https://poster.example.com/api/setup", {
+        method: "POST",
+        headers: {
+          origin: "https://poster.example.com",
+          "content-type": "application/json",
+          "x-admin-token": "admin-secret-lock-64",
+        },
+        body: JSON.stringify({ queryPreset: "psa=tvdb&apa=tvdb" }),
+      }),
+      lockedEnv,
+    );
+    expect(adminSetup.status).toBe(201);
+    const body = (await adminSetup.json()) as { ok: boolean; templates: { unifiedMetaTemplate: string } };
+    expect(body.ok).toBe(true);
+    expect(body.templates.unifiedMetaTemplate).toContain("/up1.");
+  });
 });

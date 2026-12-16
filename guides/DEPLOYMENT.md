@@ -22,14 +22,15 @@
 1. Authenticate CLI: `npx cf auth login`
 2. Verify `ALLOW_PAID_SERVICES="false"` and default project caps (`10,000` req/day [`10%`], `3,000` Images transforms/mo) leave full headroom for `UNI-Metadata-Sync`.
 3. **(Optional — Skip unless enabling R2 Mode):** Provision dedicated R2 bucket `unifiedposter-artwork`: `npx cf r2 buckets create unifiedposter-artwork` (do **not** touch `UNI-Metadata-Sync` buckets or DNS).
-4. Set Worker secrets (`npm run deploy:setup` on Windows PowerShell syncs keys automatically from gitignored `.dev.vars` without echoing values, or manually via `cf workers secrets update <NAME> --worker unifiedposter --type secret_text --text "<value>"` / Cloudflare Dashboard -> Worker -> Settings -> Variables and Secrets):
-   - Required security: `ADMIN_TOKEN` (32+ hex bytes), `POSTER_SIGNING_SECRET` (32+ hex bytes)
-   - Artwork keys: `TMDB_API_KEY`, `FANART_API_KEY`, optional `TVDB_API_KEY`, `MDBLIST_API_KEY`
-5. Deploy Worker:
+4. Deploy atomically with your filtered secrets (`npm run deploy:setup` on Windows PowerShell reads `.dev.vars`, uploads only the 7 allowed Worker secrets via an ephemeral `--secrets-file` cleaned up immediately on exit without echoing values or touching private test URLs):
+   - Required security: `ADMIN_TOKEN` (64 hex chars), `POSTER_SIGNING_SECRET` (64 hex chars)
+   - Artwork keys: `TMDB_API_KEY`, `FANART_API_KEY`, optional `TVDB_API_KEY`, `MDBLIST_API_KEY`, `MAL_CLIENT_ID`
+5. Or deploy code manually without `.dev.vars` sync:
    - Card-free default: `npx cf deploy`
    - Or with R2: `npx cf deploy -m r2`
 6. **Lock Down Against External / Bot Quota Drain:**
-   - Generate your sealed `/up1.<token>/poster?...` template on `https://unifiedposter.<your-subdomain>.workers.dev/` first, then set **`REQUIRE_SIGNED_PUBLIC_URLS="true"`** in Worker Variables (Cloudflare Dashboard or CLI).
+   - Open your deployed Worker UI (`https://unifiedposter.<your-subdomain>.workers.dev/`), enter your `ADMIN_TOKEN` (leave provider boxes empty to use Worker Secrets, or override per-token), and copy your sealed **`/up1.<token>/poster?...`** Global One-URL template.
+   - Then run **`npm run deploy:lock`** (or set `REQUIRE_SIGNED_PUBLIC_URLS="true"` in `.dev.vars` / Dashboard) to deploy with `REQUIRE_SIGNED_PUBLIC_URLS="true"`.
    - Once enabled, unsigned `/poster`, unauthenticated `POST /api/setup` (`403 setup_locked`), and server-key `/api/search` (`403 search_locked` unless requester supplies `x-tmdb-key` or `x-admin-token`) reject strangers immediately (`0` upstream calls, `0` R2 reads, `0` Images transforms), while your sealed `/up1.<token>` URL works seamlessly across all 10 of your devices.
 7. **Complete Teardown Anytime:** Deleting the Worker (`npx cf workers delete unifiedposter`) immediately stops all Workers and Images usage. If R2 was enabled, also delete `unifiedposter-artwork`.
 
