@@ -17,21 +17,39 @@
 | **Default Free Mode (Recommended)** | Workers Free + Images Free + Workers Edge Cache (`ArtworkCacheTier`) | **No** | **Yes:** Cloudflare hard-stops Images at `5,000`/mo (`9422` error) & Workers at `100k`/day (`$0.00` max risk) | `npx cf deploy` |
 | **Optional R2 Mode** | Same + R2 30-day L2 & LKG cache (`unifiedposter-artwork`) | Yes (Cloudflare PAYG card on file) | **No R2 hard cap:** Set Cloudflare billing alerts + strict lockdown (`REQUIRE_SIGNED_PUBLIC_URLS="true"`) | `npx cf deploy -m r2` |
 
-### Step-by-Step Cloudflare Free Deployment
+### Method 1: Manual Deployment via Cloudflare Dashboard Website (Recommended, Zero Card)
 
-1. Authenticate CLI: `npx cf auth login`
-2. Verify `ALLOW_PAID_SERVICES="false"` and default project caps (`10,000` req/day [`10%`], `3,000` Images transforms/mo) leave full headroom for `UNI-Metadata-Sync`.
-3. **(Optional — Skip unless enabling R2 Mode):** Provision dedicated R2 bucket `unifiedposter-artwork`: `npx cf r2 buckets create unifiedposter-artwork` (do **not** touch `UNI-Metadata-Sync` buckets or DNS).
-4. Deploy atomically with your filtered secrets (`npm run deploy:setup` on Windows PowerShell reads `.dev.vars`, uploads only the 7 allowed Worker secrets via an ephemeral `--secrets-file` cleaned up immediately on exit without echoing values or touching private test URLs):
-   - Required security: `ADMIN_TOKEN` (64 hex chars), `POSTER_SIGNING_SECRET` (64 hex chars)
-   - Artwork keys: `TMDB_API_KEY`, `FANART_API_KEY`, optional `TVDB_API_KEY`, `MDBLIST_API_KEY`, `MAL_CLIENT_ID`
-5. Or deploy code manually without `.dev.vars` sync:
-   - Card-free default: `npx cf deploy`
-   - Or with R2: `npx cf deploy -m r2`
-6. **Lock Down Against External / Bot Quota Drain:**
-   - Open your deployed Worker UI (`https://unifiedposter.<your-subdomain>.workers.dev/`), enter your `ADMIN_TOKEN` (leave provider boxes empty to use Worker Secrets, or override per-token), and copy your sealed **`/up1.<token>/poster?...`** Global One-URL template.
-   - Then run **`npm run deploy:lock`** (or set `REQUIRE_SIGNED_PUBLIC_URLS="true"` in `.dev.vars` / Dashboard) to deploy with `REQUIRE_SIGNED_PUBLIC_URLS="true"`.
-   - Once enabled, unsigned `/poster`, unauthenticated `POST /api/setup` (`403 setup_locked`), and server-key `/api/search` (`403 search_locked` unless requester supplies `x-tmdb-key` or `x-admin-token`) reject strangers immediately (`0` upstream calls, `0` R2 reads, `0` Images transforms), while your sealed `/up1.<token>` URL works seamlessly across all 10 of your devices.
+1. Open [Cloudflare Dashboard](https://dash.cloudflare.com/) -> **Workers & Pages -> Create -> Import a repository** (connect your fork/copy of `Unified-Poster--Addon`).
+2. Configure the build settings cleanly:
+   - **Worker name:** `unifiedposter`
+   - **Build command:** `npm run build`
+   - **Deploy command:** `npx cf deploy` *(card-free Workers Free + Images Free + Edge Cache)*
+   - Leave R2 disabled (`ALLOW_PAID_SERVICES="false"`).
+3. Click **Deploy** to publish `https://unifiedposter.<your-subdomain>.workers.dev`.
+4. Open **Workers & Pages -> `unifiedposter` -> Settings -> Variables and Secrets** and add these encrypted **Secret** values (none require a card):
+   - **Security secrets:**
+     - `ADMIN_TOKEN` — 64 random hex chars (generate locally: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`)
+     - `POSTER_SIGNING_SECRET` — another 64 random hex chars
+   - **Provider API keys:**
+     - `TMDB_API_KEY`, `FANART_API_KEY`, optional `TVDB_API_KEY`, `MDBLIST_API_KEY`, `MAL_CLIENT_ID`
+5. Open your live Worker UI (`https://unifiedposter.<your-subdomain>.workers.dev/`):
+   - Enter your `ADMIN_TOKEN` under **Admin Token** *(you can leave the 4 API key inputs blank so your token uses your encrypted Worker Secrets directly)*.
+   - Pick your presets (`TVDB Anime`, `Logo Order`, etc.) and click **Generate URLs**.
+   - Copy **Global One-URL (UnifiedMeta)** (`/up1.<token>/poster?...`) and paste it into `UNI-Metadata-Sync`.
+6. **Lock Down Against Strangers & Bots:** Back in **Cloudflare Dashboard -> `unifiedposter` -> Settings -> Variables and Secrets**, add plaintext Variable **`REQUIRE_SIGNED_PUBLIC_URLS`** = **`true`** (save & deploy version).
+   - Once set, unsigned `/poster`, unauthenticated `POST /api/setup` (`403 setup_locked`), and server-key `/api/search` (`403 search_locked`) reject strangers with `0` upstream or Images cost across all 10 of your devices.
+
+### Method 2: Manual CLI Deployment (Alternative)
+
+```bash
+npm ci
+npx cf auth login
+npm run deploy
+# Then add secrets via CLI or Dashboard:
+# npx cf workers secrets update ADMIN_TOKEN --worker unifiedposter --type secret_text --text "<value>"
+# npx cf workers secrets update POSTER_SIGNING_SECRET --worker unifiedposter --type secret_text --text "<value>"
+# npx cf workers secrets update TMDB_API_KEY --worker unifiedposter --type secret_text --text "<value>"
+```
 7. **Complete Teardown Anytime:** Deleting the Worker (`npx cf workers delete unifiedposter`) immediately stops all Workers and Images usage. If R2 was enabled, also delete `unifiedposter-artwork`.
 
 ### 10-Device Scaling & Single-Addon UnifiedMeta Setup

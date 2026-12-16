@@ -98,9 +98,9 @@ Install **only [`UnifiedMeta`](https://uni-metadata-sync.newkid.workers.dev/)** 
 <summary><strong>How do I deploy my own Worker securely and lock strangers out?</strong></summary>
 
 Static GitHub Pages (`https://biraj2004.github.io/Unified-Poster--Addon/`) hosts only HTML/CSS/JS—no shared server runs behind it (**Bring Your Own Worker**). On your own deployed Worker:
-1. Run `npm run deploy:setup` to atomically upload only the 7 allowed keys from local `.dev.vars` via `--secrets-file` (zero secrets in CLI args, zero telemetry).
+1. Deploy from **Cloudflare Dashboard -> Workers & Pages -> Create -> Import Git Repository** (`npm run build` / `npx cf deploy`) and add your Worker secrets (`ADMIN_TOKEN`, `POSTER_SIGNING_SECRET`, `TMDB_API_KEY`, etc.).
 2. Generate your `/up1.<token>` Global One-URL in the UI using your `ADMIN_TOKEN`.
-3. Run **`npm run deploy:lock`** (`REQUIRE_SIGNED_PUBLIC_URLS="true"`). Unsigned `/poster`, unauthenticated `POST /api/setup` (`403 setup_locked`), and server-key `/api/search` (`403 search_locked`) reject strangers with `0` upstream or Images cost. Deleting the Worker stops all usage immediately.
+3. Set Variable **`REQUIRE_SIGNED_PUBLIC_URLS` = `true`** in **Cloudflare Dashboard -> Settings -> Variables and Secrets**. Unsigned `/poster`, unauthenticated `POST /api/setup` (`403 setup_locked`), and server-key `/api/search` (`403 search_locked`) reject strangers with `0` upstream or Images cost. Deleting the Worker stops all usage immediately.
 
 </details>
 
@@ -138,24 +138,23 @@ Static GitHub Pages (`https://biraj2004.github.io/Unified-Poster--Addon/`) hosts
 
 ---
 
-## Deploy Your Own Free Cloudflare Worker (4 Steps)
+## Deploy Your Own Free Cloudflare Worker (Website or CLI)
+
+### Option A: Cloudflare Dashboard Website (Manual Git Integration, $0 No Card)
+
+1. Go to [Cloudflare Dashboard](https://dash.cloudflare.com/) -> **Workers & Pages -> Create -> Import a repository** and select your fork/clone of `Unified-Poster--Addon`.
+2. Set **Build command** = `npm run build` and **Deploy command** = `npx cf deploy` -> click **Deploy**.
+3. Open **Settings -> Variables and Secrets** on your Worker and add **Secret** values for `ADMIN_TOKEN`, `POSTER_SIGNING_SECRET`, `TMDB_API_KEY` *(plus optional `TVDB_API_KEY`, `FANART_API_KEY`, `MDBLIST_API_KEY`, `MAL_CLIENT_ID`)*.
+4. Open `https://unifiedposter.<your-subdomain>.workers.dev/`, enter your `ADMIN_TOKEN`, copy your sealed `/up1.<token>` URL for UnifiedMeta, and then add plaintext Variable **`REQUIRE_SIGNED_PUBLIC_URLS` = `true`** in Worker Settings to lock strangers out.
+
+### Option B: CLI Quick Start
 
 ```powershell
-# 1. Clone, install, and copy local secrets template
 git clone https://github.com/Biraj2004/Unified-Poster--Addon.git
 cd Unified-Poster--Addon
 npm ci
-copy .dev.vars.example .dev.vars
-# Populate ADMIN_TOKEN, POSTER_SIGNING_SECRET, TMDB_API_KEY (+ optional TVDB_API_KEY, FANART_API_KEY, MDBLIST_API_KEY, MAL_CLIENT_ID)
-
-# 2. Authenticate Cloudflare CLI (one-time browser login, $0 no card)
 npx cf auth login
-
-# 3. Deploy Worker & upload only your 7 runtime secrets atomically via --secrets-file
-npm run deploy:setup
-
-# 4. Mint /up1.<token> URL in your browser UI (enter ADMIN_TOKEN -> Generate URLs), then lock strangers out:
-npm run deploy:lock
+npx cf deploy
 ```
 
 ### Local Development, Tests & GitHub Pages UI

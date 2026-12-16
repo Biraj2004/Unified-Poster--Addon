@@ -19,8 +19,6 @@
     "deploy:dry-run": "cf deploy --dry-run",
     "deploy:r2": "cf deploy -m r2",
     "deploy:r2:dry-run": "cf deploy -m r2 --dry-run",
-    "deploy:setup": "powershell -ExecutionPolicy Bypass -File scripts/deploy-cloudflare.ps1",
-    "deploy:lock": "powershell -ExecutionPolicy Bypass -File scripts/deploy-cloudflare.ps1 -Lock",
     "lint": "vp lint src tests",
     "typecheck": "cf workers types && tsc --noEmit",
     "test": "vitest run",

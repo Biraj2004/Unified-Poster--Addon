@@ -4,7 +4,7 @@
 
 - **Artwork & Promo Accuracy:** Filtered low-confidence TMDB `"No Language"` promo/announcement banners (`< 3` votes or `< 3.5` avg), fixed `uoa=1` titled-language precedence, smoothed crest/emblem (`1.0:1+`) logo scoring, added direct `tvdb:<id>` -> TMDB lookup, accepted exact-ID animation matches on generic `movie`/`series` requests, added `originalTitle` fallback in anime bridge, and guaranteed non-blank titled poster fallbacks when overlay rendering is unavailable.
 - **Parallel Failover & Nuvio Parity:** Added parallel IMDb -> TMDB `/find` + TVDB `/search/remoteid` discovery with GET retry, stripped AIOMetadata placeholder episode thumbnails (`missing_thumbnail`, etc.) in `/thumbnail` matching `NuvioWebEnhanced`, and kept `404` default on total misses for UnifiedMeta/AIOMetadata backup failover alongside opt-in `?placeholder=1` slate PNGs.
-- **Zero-Card Cloudflare Deploy & Security Lockdown:** Added atomic `--secrets-file` deploy (`npm run deploy:setup`), one-command lockdown (`npm run deploy:lock` with `REQUIRE_SIGNED_PUBLIC_URLS="true"`), `ADMIN_TOKEN` `/up1.` preset sealing, and custom SVG architecture diagrams (`assets/diagrams/`).
+- **Zero-Card Cloudflare Deploy & Security Lockdown:** Added card-free Workers Free + Images Free deployment via Cloudflare Dashboard Git builds or `npx cf deploy`, preserved Dashboard `REQUIRE_SIGNED_PUBLIC_URLS` lockdown across deploys, added `ADMIN_TOKEN` `/up1.` preset sealing, and added custom SVG architecture diagrams (`assets/diagrams/`).
 
 ### Stage Build History (0.1.0 Foundation)
 

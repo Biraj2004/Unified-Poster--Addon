@@ -30,9 +30,11 @@ export default defineConfig(({ mode }) => {
           namespace: "24091",
           simple: { period: 60, limit: 240 },
         }),
-        REQUIRE_SIGNED_PUBLIC_URLS: bindings.text(
-          process.env.REQUIRE_SIGNED_PUBLIC_URLS === "true" ? "true" : "false",
-        ),
+        ...(process.env.REQUIRE_SIGNED_PUBLIC_URLS && {
+          REQUIRE_SIGNED_PUBLIC_URLS: bindings.text(
+            process.env.REQUIRE_SIGNED_PUBLIC_URLS === "true" ? "true" : "false",
+          ),
+        }),
         MAX_DAILY_WORKER_REQUESTS: bindings.text("10000"),
         MAX_MONTHLY_IMAGE_TRANSFORMS: bindings.text("3000"),
         MAX_R2_STORAGE_BYTES: bindings.text("2000000000"),
