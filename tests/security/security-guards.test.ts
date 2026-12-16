@@ -111,4 +111,48 @@ describe("Stage 8 security guards, signing, encryption, and tenant isolation", (
     );
     expect(rateLimited.status).toBe(429);
   });
+
+  it("locks /poster, POST /api/setup, and unauthenticated /api/search when REQUIRE_SIGNED_PUBLIC_URLS=true", async () => {
+    const lockedEnv = {
+      REQUIRE_SIGNED_PUBLIC_URLS: "true",
+      ADMIN_TOKEN: "owner-admin-secret",
+      POSTER_SIGNING_SECRET: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      TMDB_API_KEY: "tmdb-key",
+    };
+
+    const unsignedPoster = await routeRequest(
+      new Request("https://poster.example.com/poster?id=tt1375666&type=movie"),
+      lockedEnv,
+    );
+    expect(unsignedPoster.status).toBe(403);
+
+    const lockedSetup = await routeRequest(
+      new Request("https://poster.example.com/api/setup", {
+        method: "POST",
+        headers: { origin: "https://poster.example.com" },
+        body: JSON.stringify({ queryPreset: "preset=standard" }),
+      }),
+      lockedEnv,
+    );
+    expect(lockedSetup.status).toBe(403);
+
+    const unlockedSetup = await routeRequest(
+      new Request("https://poster.example.com/api/setup", {
+        method: "POST",
+        headers: {
+          origin: "https://poster.example.com",
+          "x-admin-token": "owner-admin-secret",
+        },
+        body: JSON.stringify({ queryPreset: "preset=standard" }),
+      }),
+      lockedEnv,
+    );
+    expect(unlockedSetup.status).toBe(201);
+
+    const lockedSearch = await routeRequest(
+      new Request("https://poster.example.com/api/search?q=Inception"),
+      lockedEnv,
+    );
+    expect(lockedSearch.status).toBe(403);
+  });
 });

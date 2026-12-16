@@ -16,6 +16,10 @@ MAL_CLIENT_ID=
 # Security (generate 64-char hex: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")
 POSTER_SIGNING_SECRET=
 ADMIN_TOKEN=
+# Set true on deployed personal Workers after sealing /up1. URLs to block public/external use
+REQUIRE_SIGNED_PUBLIC_URLS=false
+# Set true (or deploy with `npx cf deploy -m r2`) ONLY if R2 is activated on Cloudflare
+ENABLE_R2=false
 
 # Default resource budgets
 MAX_DAILY_WORKER_REQUESTS=10000

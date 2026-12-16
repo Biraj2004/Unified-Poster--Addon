@@ -1,3 +1,4 @@
+import { extractBearerOrHeaderToken, timingSafeSecretMatch } from "../security/auth.ts";
 import { checkRateLimit } from "../security/validation.ts";
 import { fetchBoundedJson, type UpstreamFetch } from "../shared/http.ts";
 
@@ -52,7 +53,7 @@ function corsSearchHeaders(extra: Record<string, string> = {}): Record<string, s
   return {
     "access-control-allow-origin": "*",
     "access-control-allow-methods": "GET, OPTIONS",
-    "access-control-allow-headers": "Content-Type, x-tmdb-key",
+    "access-control-allow-headers": "Content-Type, x-tmdb-key, x-admin-token",
     "x-content-type-options": "nosniff",
     ...extra,
   };
@@ -99,6 +100,16 @@ export async function handleSearchRequest(
 
   const headerTmdbKey = request.headers.get("x-tmdb-key")?.trim();
   const envTmdbKey = typeof deps.env.TMDB_API_KEY === "string" ? deps.env.TMDB_API_KEY.trim() : "";
+  if (deps.env.REQUIRE_SIGNED_PUBLIC_URLS === "true" && !headerTmdbKey) {
+    const adminToken = typeof deps.env.ADMIN_TOKEN === "string" ? deps.env.ADMIN_TOKEN.trim() : undefined;
+    const providedAdmin = extractBearerOrHeaderToken(request);
+    if (!(await timingSafeSecretMatch(providedAdmin, adminToken))) {
+      return new Response(JSON.stringify({ ok: false, error: "search_locked" }), {
+        status: 403,
+        headers: corsSearchHeaders({ "content-type": "application/json; charset=utf-8", "cache-control": "private, no-store" }),
+      });
+    }
+  }
   const tmdbKey = headerTmdbKey || envTmdbKey;
 
   const signal = AbortSignal.timeout(3_400);

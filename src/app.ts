@@ -111,6 +111,12 @@ export async function routeRequest(
     if (!isSameOriginWriteRequest(request, url.origin)) {
       return jsonError(403, "cross_origin_rejected");
     }
+    if (env.REQUIRE_SIGNED_PUBLIC_URLS === "true") {
+      const setupAdminToken = extractBearerOrHeaderToken(request);
+      if (!(await timingSafeSecretMatch(setupAdminToken, runtime.adminToken))) {
+        return jsonError(403, "setup_locked");
+      }
+    }
     if (!runtime.signingSecret) {
       return jsonError(503, "signing_secret_not_configured");
     }

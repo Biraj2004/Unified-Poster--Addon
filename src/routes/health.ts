@@ -10,6 +10,8 @@ export function handleHealthRequest(ctx: HealthContext): Response {
   const hasImages = Boolean(ctx.env.IMAGES && typeof ctx.env.IMAGES === "object");
   const hasR2 = Boolean(ctx.env.ARTWORK_BUCKET && typeof ctx.env.ARTWORK_BUCKET === "object");
 
+  const isLocked = ctx.env.REQUIRE_SIGNED_PUBLIC_URLS === "true";
+
   const payload = {
     ok: true,
     service: APP_NAME,
@@ -18,6 +20,7 @@ export function handleHealthRequest(ctx: HealthContext): Response {
     bindings: {
       images: hasImages,
       r2: hasR2,
+      locked: isLocked,
     },
     budgets: {
       maxDailyWorkerRequests: runtime.budgets.maxDailyWorkerRequests,

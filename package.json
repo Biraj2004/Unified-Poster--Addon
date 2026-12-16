@@ -15,7 +15,10 @@
   "scripts": {
     "dev": "cf dev --host 127.0.0.1 --port 8788 --strictPort",
     "build": "cf build",
+    "deploy": "cf deploy",
     "deploy:dry-run": "cf deploy --dry-run",
+    "deploy:r2": "cf deploy -m r2",
+    "deploy:r2:dry-run": "cf deploy -m r2 --dry-run",
     "lint": "vp lint src tests",
     "typecheck": "cf workers types && tsc --noEmit",
     "test": "vitest run",
