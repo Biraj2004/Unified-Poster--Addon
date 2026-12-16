@@ -1,0 +1,62 @@
+<svg role="img" aria-labelledby="eco-title eco-desc" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" width="960" height="440">
+  <title id="eco-title">5-Service Personal Streaming Ecosystem Map</title>
+  <desc id="eco-desc">How nuvio-google-search, NuvioWebEnhanced, UNI-Metadata-Sync, TorBox Library Sync Addon, and UnifiedPoster operate cleanly with separate responsibilities and shared Cloudflare Free protection.</desc>
+  <defs>
+    <marker id="ea" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#17373a"/>
+    </marker>
+    <marker id="ea-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#176357"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="960" height="440" rx="16" fill="#f4f8f6"/>
+  <rect x="16" y="16" width="928" height="408" rx="14" fill="#fbfdfb" stroke="#cbd9d3" stroke-width="1.5"/>
+
+  <text x="480" y="50" text-anchor="middle" font-family="'Segoe UI', system-ui, -apple-system, sans-serif" font-size="20" font-weight="700" fill="#17373a">Ecosystem Separation &amp; Cloudflare Free Headroom</text>
+  <text x="480" y="72" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="13" fill="#4b6461">Each app owns one layer — UnifiedMeta never blocks catalogs on UnifiedPoster</text>
+
+  <!-- Box 1: Browser Extension -->
+  <rect x="44" y="110" width="240" height="96" rx="10" fill="#eef5f2" stroke="#176357" stroke-width="1.5"/>
+  <text x="164" y="138" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="700" fill="#17373a">nuvio-google-search</text>
+  <text x="164" y="158" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="12" fill="#4b6461">Browser MV3 (Chrome / Firefox)</text>
+  <text x="164" y="182" text-anchor="middle" font-family="ui-monospace, Consolas, monospace" font-size="11" fill="#176357">0% Cloudflare · Launches titles</text>
+
+  <line x1="284" y1="158" x2="344" y2="158" stroke="#17373a" stroke-width="1.8" marker-end="url(#ea)"/>
+
+  <!-- Box 2: Client Apps -->
+  <rect x="348" y="102" width="264" height="112" rx="10" fill="#152c2e"/>
+  <text x="480" y="132" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="700" fill="#ffffff">NuvioWebEnhanced</text>
+  <text x="480" y="152" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="12" fill="#b7ded3">&amp; Nuvio Mobile / Android TV / Stremio</text>
+  <text x="480" y="174" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="11.5" fill="#8fd3c2">SWR manifests · UTC release guard</text>
+  <text x="480" y="194" text-anchor="middle" font-family="ui-monospace, Consolas, monospace" font-size="11" fill="#b7ded3">TMDB still backfill · 0% CF Workers</text>
+
+  <line x1="612" y1="158" x2="672" y2="158" stroke="#17373a" stroke-width="1.8" marker-end="url(#ea)"/>
+
+  <!-- Box 3: Streams -->
+  <rect x="676" y="110" width="240" height="96" rx="10" fill="#eef5f2" stroke="#176357" stroke-width="1.5"/>
+  <text x="796" y="138" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="700" fill="#17373a">TorBox Library Sync</text>
+  <text x="796" y="158" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="12" fill="#4b6461">Vercel Serverless / Docker</text>
+  <text x="796" y="182" text-anchor="middle" font-family="ui-monospace, Consolas, monospace" font-size="11" fill="#176357">Streams only · 0% Cloudflare</text>
+
+  <!-- Vertical Connectors to Cloudflare Services -->
+  <line x1="420" y1="214" x2="310" y2="262" stroke="#176357" stroke-width="1.8" marker-end="url(#ea-teal)"/>
+  <line x1="540" y1="214" x2="650" y2="262" stroke="#176357" stroke-width="1.8" marker-end="url(#ea-teal)"/>
+
+  <!-- Box 4: UnifiedMeta -->
+  <rect x="44" y="268" width="420" height="128" rx="12" fill="#ffffff" stroke="#17373a" stroke-width="2"/>
+  <text x="254" y="296" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="700" fill="#17373a">UNI-Metadata-Sync (UnifiedMeta)</text>
+  <text x="254" y="318" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="12" fill="#4b6461">Cloudflare Workers Free · Primary Addon Installed on All 10 Devices</text>
+  <text x="254" y="340" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="11.5" fill="#17373a">Owns catalogs, playback IDs, episode lists, AniSync failover &amp; L2 cache</text>
+  <text x="254" y="366" text-anchor="middle" font-family="ui-monospace, Consolas, monospace" font-size="11" fill="#176357">Calls /up1.&lt;token&gt;/poster (4.5s timeout; 404 -&gt; native fallback)</text>
+
+  <!-- Connector between UnifiedMeta and UnifiedPoster -->
+  <line x1="464" y1="332" x2="496" y2="332" stroke="#176357" stroke-width="2" marker-end="url(#ea-teal)"/>
+
+  <!-- Box 5: UnifiedPoster -->
+  <rect x="500" y="268" width="416" height="128" rx="12" fill="#e7f5ef" stroke="#176357" stroke-width="2"/>
+  <text x="708" y="296" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="700" fill="#114f45">UnifiedPoster (This Repository)</text>
+  <text x="708" y="318" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="12" fill="#17373a">Workers Free + Images Free + GitHub Pages (docs/) Static UI</text>
+  <text x="708" y="340" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="11.5" fill="#17373a">Capped 10% Workers (10k/d), 60% Images (3k/mo), Locked 403 public gate</text>
+  <text x="708" y="366" text-anchor="middle" font-family="ui-monospace, Consolas, monospace" font-size="11" fill="#114f45">Parallel TMDB + TVDB /remoteid + Fanart + Kitsu + AniList</text>
+</svg>

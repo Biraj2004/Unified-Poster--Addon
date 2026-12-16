@@ -1,32 +1,37 @@
-# System Architecture, Anime Parity & Caching
+# System Architecture, Artwork Safety & Caching
 
-## 1. Request & Multi-Layer Cache Flow
+## 1. End-to-End Request & Failover Flow
 
-```mermaid
-flowchart TD
-  Client["Stremio / Nuvio / UnifiedMeta"] --> Gateway["Default Worker Gateway"]
-  Gateway -->|"Private up1. / sig / auth"| Isolated["Isolated Handler (Private Cache)"]
-  Gateway -->|"Public canonical query URL"| EdgeTier["ArtworkCacheTier (Workers Caching)"]
-  EdgeTier -->|"L1 Hit"| Client
-  Isolated --> R2Check{"L2 R2 Persistent Hit?"}
-  EdgeTier -->|"L1 Miss"| R2Check
-  R2Check -->|"ETag matches If-None-Match"| NotMod["HTTP 304 Not Modified (0 B body)"]
-  R2Check -->|"Fresh R2 stream"| StreamR2["Stream R2 Object + Populate L1 GET"]
-  R2Check -->|"Miss / Stale"| Admission["Quota Admission (70/85/95/100%) + Coalesce"]
-  Admission -->|"Over Quota / Error"| LKG{"L3 LKG in R2?"}
-  LKG -->|"Yes"| ReturnLKG["Serve Preset-Scoped LKG"]
-  LKG -->|"No"| SafeFB["Trusted CDN 302 or 404/503 (0 ms Meta Delay)"]
-  Admission -->|"Admitted"| Resolve["Crosswalk + Bounded Providers"]
-  Resolve --> Render["env.IMAGES (.transform + scrim + optical logo + badge)"]
-  Render --> Persist["Write R2 + LKG -> Return WebP/PNG"]
-```
+<p align="center">
+  <img src="../assets/diagrams/architecture-overview.svg" alt="UnifiedPoster Request and Multi-Layer Cache Flow" width="880" />
+</p>
 
-## 2. Core Engineering Modules
+## 2. Artwork, Logo & Missing/Unreleased Decision Rules
 
-- **Canonical Identity & Anime Parity (`src/identity/`):** Separates `imdb`, `tmdb`, `tvdb`, `kitsu`, `anilist`, `mal`, `anidb`, `movie` vs `series`, seasons, split cours (`tvdbSeason`, `tvdbEpisodeOffset`), OVAs/ONAs/specials, and compilations. Rejects bare numeric IDs (`"244"`) and blocks `type_mismatch`, bidirectional `anime_live_action_conflict`, `imdb_conflict`/`tmdb_conflict`/`tvdb_conflict`, `special_collapse_blocked`, and uncorroborated `year_conflict`/`date_conflict`.
-- **Logo Engine (`src/logos/`, `src/render/compose.ts`):** Enforces `TITLE_LOGO_CATEGORIES` only (rejects studio/network logos and `.svg` URLs), evaluates `native_if_original,native,english,original` with `"neutral"` fallback, avoids double-text on already-titled covers, uses `env.IMAGES.info()` dimensions when Fanart.tv omits sizes, fits optically (`2.5x` tiny-logo upscale cap), clamps below upper-center `subjectSafeZone`, resolves badge collisions by priority corner, and forces alpha-preserving PNG/WebP on `/logo` and `?shape=logo`.
+<p align="center">
+  <img src="../assets/diagrams/artwork-decision-tree.svg" alt="UnifiedPoster Artwork Decision Tree" width="880" />
+</p>
+
+1. **Parallel Cross-Provider Discovery (`src/artwork/resolve.ts`, `src/providers/`):**
+   - **IMDb IDs:** Run TMDB `/3/find` and TVDB `/v4/search/remoteid` in parallel (`retries: 1`) so TMDB timeouts never starve TVDB or Fanart.
+   - **Direct `tvdb:<id>` series:** Resolve matching TMDB entry via `/3/find/{tvdbId}?external_source=tvdb_id` so high-resolution TMDB clearlogos and season posters are available automatically.
+   - **Anime namespaces (`kitsu:`, `anilist:`, `mal:`):** Chain Kitsu mappings -> AniList (`PREQUEL` sequel guard) -> TVDB -> strict TMDB Animation (`genre_ids.includes(16)`, `original_language === "ja"`, year `±1`, `title` or `originalTitle` fallback).
+2. **Exact-ID Animation vs Live-Action Separation (`src/identity/validate.ts`):**
+   - Exact IMDb/TMDB/TVDB matches on TMDB/TVDB are accepted cleanly even when Stremio/UnifiedMeta sends generic `type=movie` or `type=series` for anime (*Detective Conan*, *Infinity Castle*, *Spirited Away*).
+   - Uncorroborated anime-database matches against live-action entries (*Tomodachi Game*) remain rejected (`anime_live_action_conflict`).
+3. **Promo Filter & Blank-Poster Prevention (`src/artwork/rank.ts`, `src/routes/artwork.ts`):**
+   - Penalizes low-confidence TMDB `"No Language"` (`null`) uploads (`0` votes -> `-65`; `< 3` votes or `< 3.5` average -> `-55`) so mis-tagged IMAX/theatrical announcement banners do not beat community-validated key art, while high-confidence clean textless covers (`>= 4` votes and `>= 4.5` avg, e.g. *FMA Brotherhood*) still win cleanly.
+   - When `uoa=1` (titled original art) is set, titled languages strictly outrank `null` textless art (`110/90/80/60` vs `25`).
+   - If a portrait request selects a textless image (`isTextless: true`) and either zero logos exist (`no_logo`), logo download fails, `env.IMAGES` is absent, quota is `>= 85%`, or `.draw()` composition throws, UnifiedPoster automatically promotes the best `isTextless === false` titled poster (`swapToTitledFallback`)—preventing unlabelled blank covers. Only when zero titled covers AND zero logos exist (e.g. a brand-new teaser) does it serve the clean logo-less cover.
+4. **Crest & Wide Logo Engine (`src/logos/`):**
+   - Enforces title logos only (rejects studio/network/SVG badges), smooths aspect scoring for `1.0:1+` crest/emblem logos alongside horizontal wordmarks, weights community votes (`voteAverage * 4` + `+12` for voted logos), prevents double-texting on already-titled posters, and preserves alpha PNG/WebP on `/logo`.
+5. **Episode Stills Parity (`src/artwork/thumbnails.ts`, `src/routes/thumbnail.ts`):**
+   - Mirrors `NuvioWebEnhanced`'s `PLACEHOLDER_EPISODE_THUMBNAIL` filter (`missing_thumbnail`, `no_thumbnail`, `placeholder_thumbnail`, etc.) before looking up `still` stills, allowing clean backfill from verified aligned TMDB episode stills.
+
+## 3. Multi-Layer Cache, Freshness & Shared Quota Protection
+
 - **Freshness Windows (`src/cache/refresh.ts`):**
-  - **Upcoming / Current-Year Releases (`isRecentOrUpcoming`):** `1 h` edge / `6 h` SWR / `12 h` R2 refresh + `60 s` `404` / `300 s` `302` fallback TTL so release-day art updates without delay.
+  - **Upcoming / Current-Year Releases (`isRecentOrUpcoming`):** `1 h` edge / `6 h` SWR / `12 h` R2 refresh + `5 min` (`300 s`) miss TTL so newly published release artwork lands promptly.
   - **Rated / Ongoing Titles:** `6 h` edge / `24 h` SWR / `3 d` R2 refresh.
   - **Catalog / Archive Titles:** `24 h` edge / `7 d` SWR / `30 d` R2 retention.
-- **Quota Protection (`src/resources/`):** `70%` pauses warming, `85%` omits optional badges while preserving title logos, `95%` rejects nonessential new transforms, `100%` serves cache/LKG/fallback only.
+- **Quota Admission (`src/resources/`):** `70%` pauses optional background warming; `85%` skips decorative badges (`allowOverlays: false`); `95%` rejects nonessential new transforms; `100%` serves edge/LKG/fallback only while reserving `90%` (`90,000/day`) Workers headroom for `UNI-Metadata-Sync`.

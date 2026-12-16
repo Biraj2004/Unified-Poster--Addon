@@ -1,0 +1,91 @@
+<svg role="img" aria-labelledby="arch-title arch-desc" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 660" width="960" height="660">
+  <title id="arch-title">UnifiedPoster Cloudflare Workers Architecture</title>
+  <desc id="arch-desc">End-to-end request flow through edge caching, parallel provider failover, promo-poster filtering, logo engine, and Cloudflare Images Free rendering.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#17373a"/>
+    </marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#176357"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#9a6408"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="960" height="660" rx="16" fill="#f4f8f6"/>
+  <rect x="16" y="16" width="928" height="628" rx="14" fill="#fbfdfb" stroke="#cbd9d3" stroke-width="1.5"/>
+
+  <text x="480" y="50" text-anchor="middle" font-family="'Segoe UI', system-ui, -apple-system, sans-serif" font-size="20" font-weight="700" fill="#17373a">UnifiedPoster Request &amp; Multi-Layer Cache Flow</text>
+  <text x="480" y="72" text-anchor="middle" font-family="'Segoe UI', system-ui, -apple-system, sans-serif" font-size="13" fill="#4b6461">Zero-card Workers Free + Images Free + Workers Edge Cache (optional R2 for multi-month persistence)</text>
+
+  <!-- Row 1: Clients & Gateway -->
+  <rect x="48" y="98" width="260" height="84" rx="10" fill="#152c2e"/>
+  <text x="178" y="124" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="700" fill="#ffffff">Stremio · Nuvio · UnifiedMeta</text>
+  <text x="178" y="144" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="12" fill="#b7ded3">/up1.&lt;sealed&gt;/poster · /logo · /thumbnail</text>
+  <text x="178" y="163" text-anchor="middle" font-family="ui-monospace, Consolas, monospace" font-size="11" fill="#8fd3c2">ETag If-None-Match + Private Token</text>
+
+  <line x1="308" y1="140" x2="348" y2="140" stroke="#17373a" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+  <rect x="352" y="98" width="276" height="84" rx="10" fill="#eef5f2" stroke="#176357" stroke-width="1.5"/>
+  <text x="490" y="123" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="700" fill="#17373a">1. Edge Gate &amp; Lockdown</text>
+  <text x="490" y="143" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="12" fill="#4b6461">Rate limit (240/60s) · AES-256-GCM up1.</text>
+  <text x="490" y="163" text-anchor="middle" font-family="ui-monospace, Consolas, monospace" font-size="11" fill="#176357">REQUIRE_SIGNED_PUBLIC_URLS -&gt; 403 strangers</text>
+
+  <line x1="628" y1="140" x2="668" y2="140" stroke="#176357" stroke-width="1.8" marker-end="url(#arrow-teal)"/>
+
+  <rect x="672" y="98" width="240" height="84" rx="10" fill="#e7f5ef" stroke="#176357" stroke-width="1.5"/>
+  <text x="792" y="123" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="700" fill="#114f45">2. L1 Edge Cache &amp; ETag</text>
+  <text x="792" y="143" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="12" fill="#17373a">ArtworkCacheTier + 304 Not Modified</text>
+  <text x="792" y="163" text-anchor="middle" font-family="ui-monospace, Consolas, monospace" font-size="11" fill="#176357">1h Upcoming · 24h Catalog · 0 B ETag</text>
+
+  <line x1="792" y1="182" x2="792" y2="220" stroke="#176357" stroke-width="1.8" marker-end="url(#arrow-teal)"/>
+  <text x="802" y="206" font-family="'Segoe UI', system-ui, sans-serif" font-size="11" font-weight="600" fill="#4b6461">L1 Miss -&gt; Single-Flight Coalesce</text>
+
+  <!-- Row 2: Parallel Providers & Failover -->
+  <rect x="48" y="224" width="864" height="172" rx="12" fill="#ffffff" stroke="#17373a" stroke-width="2"/>
+  <rect x="48" y="224" width="864" height="34" rx="12" fill="#17373a"/>
+  <rect x="48" y="246" width="864" height="12" fill="#17373a"/>
+  <text x="68" y="246" font-family="'Segoe UI', system-ui, sans-serif" font-size="13.5" font-weight="700" fill="#ffffff">3. Parallel Cross-Provider Resolution &amp; Failover (Inside 4.2s Budget)</text>
+  <text x="892" y="246" text-anchor="end" font-family="ui-monospace, Consolas, monospace" font-size="11.5" fill="#b7ded3">retries: 1 · Zero Season Collapse</text>
+
+  <rect x="68" y="274" width="260" height="104" rx="8" fill="#eef5f2" stroke="#b9cec6" stroke-width="1.2"/>
+  <text x="84" y="296" font-family="'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="700" fill="#17373a">Parallel ID Discovery</text>
+  <text x="84" y="316" font-family="'Segoe UI', system-ui, sans-serif" font-size="11.5" fill="#4b6461">IMDb -&gt; TMDB /find + TVDB /remoteid</text>
+  <text x="84" y="334" font-family="'Segoe UI', system-ui, sans-serif" font-size="11.5" fill="#4b6461">Direct tvdb:id -&gt; TMDB /find</text>
+  <text x="84" y="352" font-family="'Segoe UI', system-ui, sans-serif" font-size="11.5" fill="#4b6461">Kitsu -&gt; AniList (PREQUEL) -&gt; TVDB/TMDB</text>
+  <text x="84" y="369" font-family="ui-monospace, Consolas, monospace" font-size="10.5" fill="#176357">validateMappingCandidate()</text>
+
+  <rect x="348" y="274" width="264" height="104" rx="8" fill="#eef5f2" stroke="#b9cec6" stroke-width="1.2"/>
+  <text x="364" y="296" font-family="'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="700" fill="#17373a">Promo Filter &amp; Ranking</text>
+  <text x="364" y="316" font-family="'Segoe UI', system-ui, sans-serif" font-size="11.5" fill="#4b6461">Penalizes mis-tagged TMDB null (&lt;3 votes)</text>
+  <text x="364" y="334" font-family="'Segoe UI', system-ui, sans-serif" font-size="11.5" fill="#4b6461">Boosts voted clean textless (&gt;=4v, &gt;=4.5)</text>
+  <text x="364" y="352" font-family="'Segoe UI', system-ui, sans-serif" font-size="11.5" fill="#4b6461">Exact season/cour isolation + uoa=1 titled</text>
+  <text x="364" y="369" font-family="ui-monospace, Consolas, monospace" font-size="10.5" fill="#176357">src/artwork/rank.ts</text>
+
+  <rect x="632" y="274" width="260" height="104" rx="8" fill="#eef5f2" stroke="#b9cec6" stroke-width="1.2"/>
+  <text x="648" y="296" font-family="'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="700" fill="#17373a">Logo Engine &amp; Safety</text>
+  <text x="648" y="316" font-family="'Segoe UI', system-ui, sans-serif" font-size="11.5" fill="#4b6461">Supports 1.0:1 crest &amp; wide clearlogos</text>
+  <text x="648" y="334" font-family="'Segoe UI', system-ui, sans-serif" font-size="11.5" fill="#4b6461">Blocks double-stamp on titled artwork</text>
+  <text x="648" y="352" font-family="'Segoe UI', system-ui, sans-serif" font-size="11.5" fill="#4b6461">Swaps to titled fallback if overlay fails</text>
+  <text x="648" y="369" font-family="ui-monospace, Consolas, monospace" font-size="10.5" fill="#176357">src/logos/rank.ts · resolve.ts</text>
+
+  <!-- Row 3: Render & Outputs -->
+  <line x1="250" y1="396" x2="250" y2="434" stroke="#17373a" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="710" y1="396" x2="710" y2="434" stroke="#9a6408" stroke-width="1.8" marker-end="url(#arrow-amber)"/>
+
+  <rect x="48" y="438" width="420" height="92" rx="10" fill="#e7f5ef" stroke="#176357" stroke-width="1.5"/>
+  <text x="258" y="464" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="700" fill="#114f45">4. Cloudflare env.IMAGES Composition</text>
+  <text x="258" y="484" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="12" fill="#17373a">300x450 / 500x750 WebP + scrim + optical logo + badge</text>
+  <text x="258" y="504" text-anchor="middle" font-family="ui-monospace, Consolas, monospace" font-size="11" fill="#176357">70/85/95/100% Quota Admission · Optional L2 R2</text>
+
+  <rect x="492" y="438" width="420" height="92" rx="10" fill="#fef7e6" stroke="#d99b26" stroke-width="1.5"/>
+  <text x="702" y="464" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="700" fill="#7a4f06">5. True Miss &amp; Backup Failover Chain</text>
+  <text x="702" y="484" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="12" fill="#7a4f06">0-logo teaser -&gt; clean art · Total miss -&gt; 404 (AIO/UM backup)</text>
+  <text x="702" y="504" text-anchor="middle" font-family="ui-monospace, Consolas, monospace" font-size="11" fill="#9a6408">?fb= Safe Redirect · ?placeholder=1 Slate PNG (0 transforms)</text>
+
+  <!-- Footer Strip -->
+  <rect x="48" y="552" width="864" height="68" rx="10" fill="#152c2e"/>
+  <text x="72" y="581" font-family="'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="700" fill="#ffffff">Shared Cloudflare Account Protection</text>
+  <text x="72" y="601" font-family="'Segoe UI', system-ui, sans-serif" font-size="12" fill="#b7ded3">Default project cap: 10,000 req/day (10% of 100k Free) · 3,000 Images/mo (60% of 5k Free) · Zero Telemetry</text>
+</svg>

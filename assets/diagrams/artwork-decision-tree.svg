@@ -1,0 +1,62 @@
+<svg role="img" aria-labelledby="tree-title tree-desc" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 520" width="960" height="520">
+  <title id="tree-title">UnifiedPoster Artwork and Missing-Fallback Decision Tree</title>
+  <desc id="tree-desc">Deterministic guarantees showing how titled posters, logo-composited posters, logo-less unreleased posters, and total-miss failover behave without leaving unintended blank posters.</desc>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#17373a"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="960" height="520" rx="16" fill="#f4f8f6"/>
+  <rect x="16" y="16" width="928" height="488" rx="14" fill="#fbfdfb" stroke="#cbd9d3" stroke-width="1.5"/>
+
+  <text x="480" y="50" text-anchor="middle" font-family="'Segoe UI', system-ui, -apple-system, sans-serif" font-size="20" font-weight="700" fill="#17373a">How UnifiedPoster Guarantees Clean Titles &amp; Reliable Fallbacks</text>
+  <text x="480" y="72" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="13" fill="#4b6461">No accidental blank posters, no double-stamped logos, and instant backup failover when upstream lacks art</text>
+
+  <!-- Root Decision -->
+  <rect x="330" y="96" width="300" height="56" rx="10" fill="#17373a"/>
+  <text x="480" y="121" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="700" fill="#ffffff">Any Verified Artwork Found?</text>
+  <text x="480" y="139" text-anchor="middle" font-family="ui-monospace, Consolas, monospace" font-size="11" fill="#b7ded3">TMDB · TVDB · Fanart · Kitsu · AniList</text>
+
+  <!-- Branch Lines -->
+  <line x1="400" y1="152" x2="210" y2="202" stroke="#17373a" stroke-width="1.8" marker-end="url(#arr)"/>
+  <line x1="480" y1="152" x2="480" y2="202" stroke="#17373a" stroke-width="1.8" marker-end="url(#arr)"/>
+  <line x1="560" y1="152" x2="750" y2="202" stroke="#17373a" stroke-width="1.8" marker-end="url(#arr)"/>
+
+  <!-- Case 1: Clean Textless + Logo -->
+  <rect x="44" y="208" width="276" height="270" rx="10" fill="#e7f5ef" stroke="#176357" stroke-width="1.5"/>
+  <text x="182" y="234" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="700" fill="#114f45">1. Textless Art + Logo Ready</text>
+  <text x="182" y="253" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="12" fill="#4b6461">(e.g., Conan TVDB, FMA:B, Bleach)</text>
+  <rect x="62" y="270" width="240" height="62" rx="8" fill="#ffffff" stroke="#b9cec6"/>
+  <text x="182" y="292" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="12" font-weight="600" fill="#17373a">Cloudflare env.IMAGES active</text>
+  <text x="182" y="310" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="11.5" fill="#176357">Draws scrim + optical title logo -&gt; 200 WebP</text>
+  <rect x="62" y="346" width="240" height="64" rx="8" fill="#ffffff" stroke="#b9cec6"/>
+  <text x="182" y="368" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="12" font-weight="600" fill="#17373a">Overlay impossible or quota &gt;=85%?</text>
+  <text x="182" y="386" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="11.5" fill="#9a6408">Swaps to best titled poster (no blank art!)</text>
+  <text x="182" y="454" text-anchor="middle" font-family="ui-monospace, Consolas, monospace" font-size="11" fill="#176357">x-unifiedposter-logo-action: apply_logo</text>
+
+  <!-- Case 2: Titled Best Poster -->
+  <rect x="342" y="208" width="276" height="270" rx="10" fill="#eef5f2" stroke="#176357" stroke-width="1.5"/>
+  <text x="480" y="234" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="700" fill="#17373a">2. Official Titled Poster Wins</text>
+  <text x="480" y="253" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="12" fill="#4b6461">(e.g., Infinity Castle, uoa=1)</text>
+  <rect x="360" y="270" width="240" height="62" rx="8" fill="#ffffff" stroke="#b9cec6"/>
+  <text x="480" y="292" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="12" font-weight="600" fill="#17373a">Promo Filter Active</text>
+  <text x="480" y="310" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="11.5" fill="#176357">Penalizes &lt;3v null IMAX promo banners</text>
+  <rect x="360" y="346" width="240" height="64" rx="8" fill="#ffffff" stroke="#b9cec6"/>
+  <text x="480" y="368" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="12" font-weight="600" fill="#17373a">Zero Double-Logo Overlap</text>
+  <text x="480" y="386" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="11.5" fill="#176357">isTextless: false blocks extra logo overlay</text>
+  <text x="480" y="454" text-anchor="middle" font-family="ui-monospace, Consolas, monospace" font-size="11" fill="#176357">keep_original_artwork</text>
+
+  <!-- Case 3: Unreleased / Truly Missing -->
+  <rect x="640" y="208" width="276" height="270" rx="10" fill="#fef7e6" stroke="#d99b26" stroke-width="1.5"/>
+  <text x="778" y="234" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="14" font-weight="700" fill="#7a4f06">3. Unreleased or Truly Missing</text>
+  <text x="778" y="253" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="12" fill="#7a4f06">(No logo yet OR 0 posters anywhere)</text>
+  <rect x="658" y="270" width="240" height="62" rx="8" fill="#ffffff" stroke="#e5c88e"/>
+  <text x="778" y="292" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="12" font-weight="600" fill="#7a4f06">Teaser art only (0 logos, 0 titled)</text>
+  <text x="778" y="310" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="11.5" fill="#7a4f06">Serves clean logo-less poster (1h TTL)</text>
+  <rect x="658" y="346" width="240" height="78" rx="8" fill="#ffffff" stroke="#e5c88e"/>
+  <text x="778" y="366" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="12" font-weight="600" fill="#7a4f06">Zero posters anywhere (5m TTL)</text>
+  <text x="778" y="384" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="11" fill="#7a4f06">Default: 404 -&gt; AIO / UnifiedMeta backup</text>
+  <text x="778" y="401" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="11" fill="#7a4f06">?fb=: 302 CDN · ?placeholder=1: 200 Slate</text>
+  <text x="778" y="454" text-anchor="middle" font-family="ui-monospace, Consolas, monospace" font-size="11" fill="#9a6408">no_logo / artwork_unavailable</text>
+</svg>

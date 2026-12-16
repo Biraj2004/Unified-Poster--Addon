@@ -1,122 +1,123 @@
-<p align="center">
+<div align="center">
   <img src="docs/logo.svg" alt="UnifiedPoster mark" width="88" height="88" />
-</p>
 
-<h1 align="center">UnifiedPoster</h1>
+  <h1>UnifiedPoster</h1>
 
-<p align="center">
-  <strong>Identity-First, Cloudflare-Native Artwork, Transparent Logo &amp; Episode Thumbnail Engine</strong><br/>
-  Built for Stremio, Nuvio (Android, Android TV, Web), UnifiedMeta, AIOMetadata, and AniSync
-</p>
+  <p><strong>Identity-First, Cloudflare-Native Artwork, Transparent Logo &amp; Episode Thumbnail Engine</strong><br/>
+  Built for Stremio, Nuvio (Android, Android TV, Web), UnifiedMeta, AIOMetadata, and AniSync</p>
 
-<p align="center">
+  <p>
+    <a href="https://biraj2004.github.io/Unified-Poster--Addon/">Open Static Configurator</a> ·
+    <a href="guides/ARCHITECTURE.md">Architecture</a> ·
+    <a href="guides/CONFIGURATION.md">Configuration &amp; Templates</a> ·
+    <a href="guides/DEPLOYMENT.md">Cloudflare Free Deploy &amp; Lockdown</a> ·
+    <a href="guides/BENCHMARK-REPORT.md">Benchmarks</a>
+  </p>
+
+  <p>
+    <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-0.1.0-176357?style=flat-square" alt="Version 0.1.0" /></a>
+    <a href="https://github.com/Biraj2004/Unified-Poster--Addon/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Biraj2004/Unified-Poster--Addon/ci.yml?branch=main&amp;style=flat-square&amp;label=CI" alt="CI status" /></a>
+    <a href="tests/"><img src="https://img.shields.io/badge/tests-64%20passing-176357?style=flat-square" alt="64 passing tests" /></a>
+    <a href="guides/DEPLOYMENT.md"><img src="https://img.shields.io/badge/Cloudflare-Workers%20Free%20(%240)-F38020?style=flat-square&amp;logo=cloudflareworkers&amp;logoColor=white" alt="Cloudflare Workers Free" /></a>
+    <a href="tsconfig.json"><img src="https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square&amp;logo=typescript&amp;logoColor=white" alt="Strict TypeScript" /></a>
+    <a href="package.json"><img src="https://img.shields.io/badge/Node.js-22%20%7C%2024%20%7C%2026-339933?style=flat-square&amp;logo=nodedotjs&amp;logoColor=white" alt="Node.js 22, 24, or 26" /></a>
+    <a href="guides/CONFIGURATION.md"><img src="https://img.shields.io/badge/clients-Stremio%20%26%20Nuvio-17373a?style=flat-square" alt="Stremio and Nuvio clients" /></a>
+    <a href="SECURITY.md"><img src="https://img.shields.io/badge/security-AES--256--GCM%20%2B%20Lockdown-17373a?style=flat-square" alt="AES-256-GCM Security" /></a>
+    <a href="PRIVACY.md"><img src="https://img.shields.io/badge/privacy-zero--DB-17373a?style=flat-square" alt="Zero-database privacy" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0--or--later-17373a?style=flat-square" alt="AGPL-3.0-or-later license" /></a>
+  </p>
+
   <img src="docs/og-image.png" alt="UnifiedPoster architectural overview banner" width="820" />
+</div>
+
+---
+
+## What Problem UnifiedPoster Solves (In Plain English)
+
+1. **No Blank Posters & No Overlapping Logos:** External tools often stick a second logo on an already-titled cover, or show a blank textless poster (*Detective Conan*) when a logo is missing or couldn't be drawn. UnifiedPoster strictly separates textless vs titled art, never double-stamps titled posters (`isTextless: false`), and automatically swaps to the highest-rated titled poster whenever a logo overlay cannot run.
+2. **No `"IMAX / Coming Soon"` Promo Hijacks:** On TMDB, many theatrical/IMAX announcement posters are mis-tagged as `"No Language"` (`null`) with only `1–2` low votes (*Demon Slayer: Infinity Castle*, *Dr. STONE*). UnifiedPoster penalizes low-confidence `<3`-vote `"No Language"` uploads so community-voted main key visuals win cleanly.
+3. **Exact Anime Seasons, Split Cours & Movies:** Stops *Bleach: Thousand-Year Blood War* (`kitsu:43078`) from collapsing onto 2004 *Bleach*, *Tomodachi Game* anime from mixing with the live-action drama, and Season 2 split cours from reverting to Season 1 art—while chaining **IMDb -> TMDB `/find` + TVDB `/search/remoteid` in parallel** and **direct `tvdb:<id>` -> TMDB** so a slow or failing provider never drops artwork.
+4. **Clean Missing/Unreleased & Backup Failover:** If an upcoming title has only clean teaser art and no uploaded logo yet, it cleanly shows the logo-less teaser (`1h` edge TTL). If zero art exists anywhere yet (`artwork_unavailable`), default templates return HTTP `404` (`5m` TTL) so **UnifiedMeta** and **AIOMetadata** trigger your backup poster service automatically—or enable `&placeholder=1` for a sleek slate PNG on direct clients without a backup proxy.
+5. **Fast on Mobile 5G & Free on Cloudflare (`$0` Default):** Serves lightweight compact WebP posters (`~12–33 KB`) from Cloudflare's edge instead of `195 KB–5.10 MB` raw PNGs, uses **zero payment card** by default (Workers Free + Images Free + `ArtworkCacheTier`), and caps itself at `10%` of Cloudflare's `100k`/day Free allowance so your other services (`UNI-Metadata-Sync`) keep `90%` headroom.
+
+---
+
+## Visual Architecture & Artwork Decision Flow
+
+<p align="center">
+  <img src="assets/diagrams/architecture-overview.svg" alt="UnifiedPoster Request and Multi-Layer Cache Flow" width="900" />
+</p>
+
+<p align="center">
+  <img src="assets/diagrams/artwork-decision-tree.svg" alt="UnifiedPoster Artwork and Missing-Fallback Decision Tree" width="900" />
 </p>
 
 ---
 
-## What Problem UnifiedPoster Solves
+## 5-Service Ecosystem Integration
 
-1. **Origin Latency & Slow-Mobile Timeouts:** External poster generators (`CF-Cache-Status: DYNAMIC`) add `315–480 ms` warm origin TTFB on 5G (`361 ms` TTFB / `461 ms` decode on Airtel 5G), while unoptimized upstream artwork (raw Kitsu `195 KB–5.10 MB` PNGs or `441–462 KB` TVDB covers) stalls slow mobile links (`1/6` Kitsu assets completed in `25 s` on `256 Kbps` simulation; TVDB covers took `14.6–15.5 s`).
-2. **Anime Season, Split-Cour & Remake Collisions:** Generic IMDb/TMDB series lookups collapse *Bleach (2004)* onto *TYBW Part 1/2*, *Demon Slayer* movies onto TV recuts, *Tomodachi Game* anime onto live-action dramas, and *One Piece 3D2Y* onto double-titled covers.
-3. **Upcoming & Newly Releasing Titles Must Arrive on Time:** Catalog rows, episode lists, and streams flow from `UNI-Metadata-Sync` / AIOMetadata / AniSync with **`0 ms` dependency on UnifiedPoster**. For upcoming or current-year releases (e.g., an imminent film release window or new anime cour), UnifiedPoster tightens caching to **`1 h` edge / `12 h` R2 / `60 s` `404`** so newly published key art lands rapidly.
-4. **Shared Cloudflare Free Account Safety:** Engineered in strict TypeScript to consume at most `10%` of Cloudflare's daily Worker request allowance (`10,000/day`), `20%` of Free R2 storage (`2 GB`), and bounded monthly Images transforms (`3,000/month`) across a 5-service ecosystem.
-
----
-
-## Architecture & Ecosystem Integration
-
-### Request & Multi-Layer Cache Flow
-
-```mermaid
-flowchart TD
-  Client["Stremio / Nuvio Android / Nuvio TV / Nuvio Web / UnifiedMeta"] --> Gateway["Default Worker Gateway"]
-  Gateway -->|"Private up1. / sig / auth"| Isolated["Direct Isolated Route (Private Cache)"]
-  Gateway -->|"Public canonical query URL"| EdgeTier["ArtworkCacheTier Worker Entrypoint"]
-  EdgeTier -->|"L1 Edge / Cache API Hit"| Client
-  Isolated --> R2Check{"L2 R2 Cache Hit?"}
-  EdgeTier -->|"L1 Miss"| R2Check
-  R2Check -->|"ETag matches If-None-Match"| NotMod["HTTP 304 Not Modified (0 B body)"]
-  R2Check -->|"Fresh R2 stream"| StreamR2["Stream R2 Object + Populate L1 GET"]
-  R2Check -->|"Miss / Stale"| Admission["Quota Admission (70 / 85 / 95 / 100%) + Single-Flight Coalesce"]
-  Admission -->|"Over Quota / Error"| LKG{"L3 LKG in R2?"}
-  LKG -->|"Yes"| ReturnLKG["Serve Preset-Scoped LKG"]
-  LKG -->|"No"| SafeFB["Trusted CDN 302 or 404/503 (0 ms Meta Delay)"]
-  Admission -->|"Admitted"| Resolve["Crosswalk Identity + Bounded Provider Fetch"]
-  Resolve --> Render["env.IMAGES (.transform + scrim + optical logo + badge)"]
-  Render --> Persist["Write R2 + LKG -> Return WebP/PNG"]
-```
-
-### 5-Service Ecosystem & Resource Allocation
+<p align="center">
+  <img src="assets/diagrams/ecosystem-flow.svg" alt="5-Service Personal Streaming Ecosystem Map" width="900" />
+</p>
 
 | Service | Host Runtime | Cloudflare Free Usage | Ecosystem Role |
 |---|---|---|---|
-| [`UNI-Metadata-Sync`](https://github.com/Biraj2004/UNI-Metadata-Sync) | Cloudflare Workers Free | Primary metadata Worker (`~90k` req/day headroom shared; `0` R2 ops, `0` Images) | Aggregated Stremio/Nuvio catalog, metadata, native IDs & episode lists |
-| **UnifiedPoster** (`this repository`) | Cloudflare Workers Free + GitHub Pages (`docs/`) | Capped `10,000` req/day (`10%`), `2 GB` R2 (`20%`), `3,000` Images/mo (`60%` max) | Artwork compositor, transparent title `/logo`, & `/thumbnail` engine |
-| [`NuvioWebEnhanced`](https://github.com/Biraj2004/nuvio-web-enhanced) | Vercel / Static Web | `0%` Cloudflare usage | Browser media client displaying posters, landscapes, logos & episode stills |
-| [`torbox-library-sync-addon`](https://github.com/Biraj2004/torbox-library-sync-addon) | Vercel Serverless | `0%` Cloudflare usage | Personal TorBox cloud debrid stream resolver |
-| [`nuvio-google-search`](https://github.com/Biraj2004/nuvio-google-search) | Chrome / Firefox MV3 Extension | `0%` Cloudflare usage | Client-side search overlay launching titles into Nuvio Web |
-
-```mermaid
-flowchart LR
-  Ext["nuvio-google-search (Browser MV3)"] -->|Opens Title| Web["NuvioWebEnhanced / Nuvio Mobile & TV"]
-  Web -->|Catalog & Meta JSON| UM["UNI-Metadata-Sync (Cloudflare Free)"]
-  Web -->|Direct Cloud Streams| TB["TorBox Library Sync (Vercel)"]
-  UM -->|"Poster Template (Custom /poster Slot)"| UP["UnifiedPoster Worker (CF Free + R2 + Images)"]
-  Web -->|"Direct /poster, /logo, /thumbnail"| UP
-  Pages["GitHub Pages (docs/)"] -.->|"Static Configurator & Public URL Templates"| UM
-```
+| [`UNI-Metadata-Sync`](https://github.com/Biraj2004/UNI-Metadata-Sync) | Cloudflare Workers Free | Primary metadata Worker (`~90k` req/day shared headroom) | Catalogs, metadata, native IDs, episode lists & AniSync grace failover |
+| **UnifiedPoster** (`this repository`) | Cloudflare Workers Free + GitHub Pages (`docs/`) | Capped `10,000` req/day (`10%`), `3,000` Images/mo (`60%`), optional R2 | Artwork compositor, transparent title `/logo`, & `/thumbnail` engine |
+| [`NuvioWebEnhanced`](https://github.com/Biraj2004/nuvio-web-enhanced) | Vercel / Static Web | `0%` Cloudflare usage | Browser media client with SWR manifests, UTC release guard & aligned TMDB stills |
+| [`torbox-library-sync-addon`](https://github.com/Biraj2004/torbox-library-sync-addon) | Vercel Serverless / Docker | `0%` Cloudflare usage | Personal TorBox cloud debrid stream resolver |
+| [`nuvio-google-search`](https://github.com/Biraj2004/nuvio-google-search) | Chrome / Firefox MV3 Extension | `0%` Cloudflare usage | Search overlay launching verified IMDb/TMDB/Kitsu matches into Nuvio Web |
 
 ---
 
-## Pairing UnifiedPoster with UnifiedMeta (Global One-URL Setup)
+## Pairing UnifiedPoster with UnifiedMeta (`UNI-Metadata-Sync`)
 
-Instead of pasting a Posters+ URL into `UNI-Metadata-Sync`'s custom poster URL setting:
+Install **only [`UnifiedMeta`](https://uni-metadata-sync.newkid.workers.dev/)** across all your Stremio / Nuvio devices and connect UnifiedPoster as its Custom Poster URL:
 
-1. Deploy your free Cloudflare Worker (`npx cf deploy`) so your TMDB/TVDB/Fanart/MDBList API keys stay inside your own Cloudflare account secrets.
-2. Open the configurator on your deployed Worker domain (auto-detects URL) or GitHub Pages (`docs/`), configure preferences, and copy the **Global One-URL Template (One URL for Everything — Movies, TV, Anime, Portrait, Landscape, Logo)**:
+1. Deploy your own private Worker (see Quick Start below) so your TMDB/TVDB/Fanart/MDBList/MAL keys stay encrypted inside Cloudflare Secrets.
+2. Open your Worker's configurator (`https://unifiedposter.<your-subdomain>.workers.dev/`), enter your **Admin Token** (leave provider key inputs empty to reuse Worker Secrets cleanly), customize logo/source presets, and copy the **Global One-URL (UnifiedMeta)**:
    ```text
-   https://<your-worker>.workers.dev/poster?id={id}&tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&type={type}&shape={shape}
+   https://<your-worker>.workers.dev/up1.<token>/poster?id={id}&tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&type={type}&shape={shape}
    ```
-   *(Or prefix with your sealed `/up1.<token>` when storing per-user keys without Worker `.env` secrets.)*
-3. Paste that single URL into `UNI-Metadata-Sync`'s custom poster slot and use your single UnifiedMeta addon inside Stremio / Nuvio Mobile / Android TV / Web.
-4. **Why this stays fast & fail-safe:**
-   - UnifiedMeta hashes and wraps downstream poster requests with its own HMAC guard and enforces `redirect: "manual"` with a ~`4.5 s` timeout (matching UnifiedPoster's internal `4.2 s` generation deadline).
-   - **Important optimization:** When called from UnifiedMeta, omit `&fb=` on the outbound template so any rare miss or `95%+` quota cutoff returns clean `404`/`503` instead of `302`, allowing `UNI-Metadata-Sync` to fall back instantaneously to its verified native provider poster.
-   - Because UnifiedPoster persists rendered WebP outputs in R2 and serves `ETag` `304 Not Modified`, repeat PoP misses no longer re-hit origin compute or Images transforms ([`guides/ARCHITECTURE.md`](guides/ARCHITECTURE.md)).
+3. Paste that single URL into `UNI-Metadata-Sync`'s Custom Poster URL field (leaving `&fb=` omitted).
+4. **Why it stays resilient:** `UNI-Metadata-Sync` wraps poster fetches with a `4.5 s` budget (`4.2 s` inside UnifiedPoster), strips credential query strings automatically, caches posters cleanly at the edge (`1d`/`7d` SWR), and falls back immediately to native provider posters if UnifiedPoster returns `404`/`503`. Meanwhile, episode thumbnails (`/thumbnail`) mirror [`NuvioWebEnhanced`](https://github.com/Biraj2004/nuvio-web-enhanced)'s placeholder filter so fake `missing_thumbnail.png` URLs are stripped and replaced with aligned TMDB stills.
 
 ---
 
 ## Frequently Asked Questions (FAQ)
 
 <details>
-<summary><strong>Do I need a credit card or billing on Cloudflare, and how do I stay $0 Free?</strong></summary>
+<summary><strong>Do I need a credit card or billing on Cloudflare? How do I keep it $0 Free?</strong></summary>
 
-1. **Zero-Card Default Mode (`npx cf deploy`):** Uses **Workers Free** (`100,000 req/day`) + **Images Free** (`5,000` unique transformations/month) + **Workers Edge Cache** (`ArtworkCacheTier`). **No credit card or billing activation is required.** When Cloudflare Images Free reaches `5,000` monthly transforms, it hard-stops new unseen transforms with error `9422` (`$0` surprise charges).
-2. **Optional R2 Persistence (`npx cf deploy -m r2`):** Adds 30-day multi-PoP R2 storage (`10 GB`, `1M Class A`, `10M Class B` included free/mo). Enabling R2 on Cloudflare requires a card/PayPal on file and has **no platform hard spending cap**, so keep R2 disabled unless you need multi-month persistence, enable Cloudflare billing notifications, and lock your Worker (`REQUIRE_SIGNED_PUBLIC_URLS="true"`).
+* **Card-Free Default (`npm run deploy:setup`):** Uses **Workers Free** (`100,000 req/day`), **Images Free** (`5,000` unique transforms/month hard-stopped with error `9422`), and **Workers Edge Cache** (`ArtworkCacheTier`). **No credit card or billing is required (`$0.00` hard cap).**
+* **Optional R2 Mode (`npx cf deploy -m r2`):** Adds 30-day R2 + LKG object persistence (`10 GB`, `1M Class A`, `10M Class B` free/mo). R2 requires billing on file on Cloudflare and has no hard platform spend cap, so keep R2 disabled unless needed and set Cloudflare billing alerts + `deploy:lock`.
 
 </details>
 
 <details>
-<summary><strong>Why is a Worker URL needed, and how do I stop strangers from using my quota?</strong></summary>
+<summary><strong>How do I deploy my own Worker securely and lock strangers out?</strong></summary>
 
-Static GitHub Pages (`https://biraj2004.github.io/Unified-Poster--Addon/`) serves only HTML/CSS/JS. Anyone wanting to use UnifiedPoster brings their own free Cloudflare Worker (**Bring Your Own Worker**) by deploying in 4 commands below — zero load touches your account. On your own Worker, once you seal your `/up1.<token>` URL, set `REQUIRE_SIGNED_PUBLIC_URLS="true"` in Worker settings: unsigned `/poster`, unauthenticated `POST /api/setup`, and server-key `/api/search` all return HTTP `403` (`0` quota consumed). Deleting the Worker stops all Workers and Images usage immediately.
+Static GitHub Pages (`https://biraj2004.github.io/Unified-Poster--Addon/`) hosts only HTML/CSS/JS—no shared server runs behind it (**Bring Your Own Worker**). On your own deployed Worker:
+1. Run `npm run deploy:setup` to atomically upload only the 7 allowed keys from local `.dev.vars` via `--secrets-file` (zero secrets in CLI args, zero telemetry).
+2. Generate your `/up1.<token>` Global One-URL in the UI using your `ADMIN_TOKEN`.
+3. Run **`npm run deploy:lock`** (`REQUIRE_SIGNED_PUBLIC_URLS="true"`). Unsigned `/poster`, unauthenticated `POST /api/setup` (`403 setup_locked`), and server-key `/api/search` (`403 search_locked`) reject strangers with `0` upstream or Images cost. Deleting the Worker stops all usage immediately.
+
+</details>
+
+<details>
+<summary><strong>What happens if a movie or show has no poster or no logo yet?</strong></summary>
+
+1. **Key visual exists, 0 logos yet:** If an official titled poster exists, UnifiedPoster serves that so it isn't blank. If truly **only** a textless teaser exists and 0 logos/titled covers exist anywhere, UnifiedPoster serves that clean logo-less image with a short `1 h` upcoming-release edge TTL.
+2. **Nothing uploaded anywhere yet (`artwork_unavailable`):** Default templates return HTTP `404` (`5 min` TTL) so **UnifiedMeta** or **AIOMetadata** falls back cleanly to your backup poster service (RPDB / Top Posters / native provider art). For standalone direct clients without failover, enable the UI checkbox **Serve Slate Placeholder PNG on Miss** (`&placeholder=1`).
 
 </details>
 
 <details>
 <summary><strong>Why use UnifiedPoster instead of Posters+ or RPDB?</strong></summary>
 
-1. **Zero Season/Anime Pollution:** Prevents Season 2+ cours, OVAs, and specials (*Bleach TYBW*, *Demon Slayer* arcs, split cours) from collapsing onto Season 1 parent art, while dynamically chaining Kitsu -> AniList (`PREQUEL` relation check) -> TVDB -> TMDB Animation (`genre 16`) for niche/old/movie anime without bloated lookup tables.
-2. **No Double-Logo Overlap:** Community-voted TMDB textless confidence (`voteCount >= 2`), explicit `isTextless: false` locks on fallback/Kitsu/AniList art, and landscape textless selection stop logos from double-stamping over already-titled posters.
-3. **Zero External VPS & Shared Cloudflare Free Budget:** Runs cleanly inside Cloudflare Workers Free + R2 + Images with zero catalog/meta latency impact on `UNI-Metadata-Sync`.
-
-</details>
-
-<details>
-<summary><strong>Does UnifiedPoster delay newly released titles or Stremio catalogs?</strong></summary>
-
-No. `UNI-Metadata-Sync` delivers catalogs and episode metadata directly (`0 ms` coupling). For upcoming or newly released titles (current release year window), UnifiedPoster drops edge TTL to `1 h`, R2 persistence to `12 h`, and `404` retry suppression to `60 s` so newly published art lands promptly.
+* Parallel **IMDb -> TMDB + TVDB `/search/remoteid`** + **direct `tvdb:` -> TMDB** + **Kitsu -> AniList -> TVDB/TMDB** keeps working even when one upstream stalls.
+* Eliminates mis-tagged `1–2` vote TMDB `"No Language"` promo banners (*Infinity Castle* IMAX Sept 12), square/crest logo drops, and blank unlabelled posters (*Detective Conan*).
+* Zero external Python/VPS backend; runs purely inside your private Cloudflare Free quota.
 
 </details>
 
@@ -124,86 +125,64 @@ No. `UNI-Metadata-Sync` delivers catalogs and episode metadata directly (`0 ms` 
 
 ## Before vs After Metrics Summary
 
-*(Measured references from `UNI-Metadata-Sync`'s Airtel 5G / `256 Kbps` audit and local `workerd` runs in [`benchmarks/results/local-workerd-benchmark.json`](benchmarks/results/local-workerd-benchmark.json). Live Cloudflare staging PoP & USB 5G tests are pending authorized deployment.)*
+*(Local `workerd` runs measured in [`benchmarks/results/local-workerd-benchmark.json`](benchmarks/results/local-workerd-benchmark.json); external comparison baselines from [`guides/BENCHMARK-REPORT.md`](guides/BENCHMARK-REPORT.md). Live Cloudflare Edge PoP & physical USB 5G measurements require deployment.)*
 
 | Dimension | Before (Direct Posters+ / Raw CDNs) | After (UnifiedPoster `0.1.0`) |
 |---|---|---|
-| **Mobile Origin Cache Behavior** | `CF-Cache-Status: DYNAMIC`; `361 ms` warm TTFB / `461 ms` decode (Airtel 5G) | Two-tier `ArtworkCacheTier` + `caches.default` + streaming R2 (`ETag` `304 Not Modified`) |
-| **Slow 256 Kbps / 5G Payload Size** | Raw Kitsu `195 KB–5.10 MB` (`1/6` completed); TVDB `441–462 KB` (`14.6–15.5 s`) | Targeted presets (`300x450` / `500x750` WebP, ~`40–80 KB` target) |
-| **Local `workerd` Uncached Render** | External Python/Sharp VPS | Portrait Compact `51.44 ms` p50; Portrait Standard `72.36 ms` p50 / `85.25 ms` p95 |
-| **Warm Edge & Conditional Cache (`r2`)** | Full origin fetch on miss (`315–480 ms`) | **`12–22 ms` (`EDGE_HIT`) & `304 EDGE_HIT_304` (`0 B` body) across 6 live titles (`12.4–33.0 KB`)** |
-| **Standalone Logo WebP (`160x64`)** | Coupled inside poster endpoint | Dedicated `/logo`: `17.80 ms` p50 / `22.50 ms` p95, forces alpha PNG/WebP (never JPEG) |
-| **Concurrent `24`-Poster Burst** | — | **`469.20 ms` wall (`24/24` OK, `440.88 ms` p50 / `460.54 ms` p95)** |
-| **Upcoming Release Freshness** | `24 h` edge / `30 d` R2 / `1 h` `302` fallback | **`1 h` edge / `12 h` R2 / `60 s` `404` / `5 min` `302`** |
-| **Test & Verification Gate** | `46/46` initial | **Full Vitest suite + `0` lint warnings + bundle resource guard** |
+| **Mobile Origin Cache Behavior** | `CF-Cache-Status: DYNAMIC`; `361 ms` TTFB / `461 ms` decode (Airtel 5G) | `ArtworkCacheTier` L1 Edge + `ETag` `304 Not Modified` (optional R2 L2) |
+| **Mobile Payload Size** | Posters+ `65–128 KB`; Raw Kitsu PNGs `195 KB–5.10 MB` | Measured real compact WebP: **`12.4–33.0 KB`** (`300×450` / `320×180`) |
+| **Local `workerd` Render Latency** | External VPS | Portrait Compact `51.44 ms` p50; Warm `EDGE_HIT`: **`12–22 ms`** |
+| **Concurrent `24`-Poster Burst** | — | **`469.20 ms` wall (`24/24` OK, `440.88 ms` p50)** |
+| **Unreleased & Missing Freshness** | Static long TTLs or generic placeholder overlap | **`1 h` edge / `12 h` R2** upcoming; **`5 min` `404`** miss (`100%` AIO/UM failover) |
+| **Promo & Blank-Poster Accuracy** | Mis-tagged `2`-vote `null` promo wins; blank unlabelled cover on logo fail | Confidence-filtered TMDB `null`; automatic titled fallback on missing/failed overlay |
 
 ---
 
-## Deploy Your Own Free Cloudflare Worker (Quick Start)
+## Deploy Your Own Free Cloudflare Worker (4 Steps)
 
-### Option A: Zero-Card Free Tier (Recommended Default — Workers Free + Images Free + Edge Cache)
-
-No credit card required; Cloudflare hard-stops at Free allowances:
-
-```bash
+```powershell
+# 1. Clone, install, and copy local secrets template
 git clone https://github.com/Biraj2004/Unified-Poster--Addon.git
 cd Unified-Poster--Addon
 npm ci
-npx cf auth login
-npm run deploy
-```
-
-Set your Worker secrets (Dashboard -> **Workers & Pages -> `unifiedposter` -> Settings -> Variables and Secrets**, or via CLI):
-
-```bash
-npx cf workers secrets update ADMIN_TOKEN --worker unifiedposter --type secret_text --text "<64-char-hex>"
-npx cf workers secrets update POSTER_SIGNING_SECRET --worker unifiedposter --type secret_text --text "<64-char-hex>"
-npx cf workers secrets update TMDB_API_KEY --worker unifiedposter --type secret_text --text "<YOUR_TMDB_KEY>"
-# Optional enrichment keys:
-# npx cf workers secrets update FANART_API_KEY --worker unifiedposter --type secret_text --text "<YOUR_FANART_KEY>"
-# npx cf workers secrets update TVDB_API_KEY --worker unifiedposter --type secret_text --text "<YOUR_TVDB_KEY>"
-# npx cf workers secrets update MDBLIST_API_KEY --worker unifiedposter --type secret_text --text "<YOUR_MDBLIST_KEY>"
-```
-
-1. Open `https://unifiedposter.<your-subdomain>.workers.dev/`, configure your preferences (enter **Worker Admin Passcode** under Advanced Settings if locking right away), and copy your **UnifiedMeta Global URL** (`/up1.<token>/poster?...`).
-2. Lock down your Worker against uninvited internet traffic by setting `REQUIRE_SIGNED_PUBLIC_URLS="true"` in Worker Variables.
-
-### Option B: Optional R2 30-Day Cache (`deploy:r2`)
-
-Only if you have enabled Cloudflare R2 + Billing Notifications and want 30-day R2 + LKG persistence:
-
-```bash
-npx cf r2 buckets create unifiedposter-artwork
-npm run deploy:r2
-```
-
-### Local Development & Static GitHub Pages UI
-
-```bash
 copy .dev.vars.example .dev.vars
+# Populate ADMIN_TOKEN, POSTER_SIGNING_SECRET, TMDB_API_KEY (+ optional TVDB_API_KEY, FANART_API_KEY, MDBLIST_API_KEY, MAL_CLIENT_ID)
+
+# 2. Authenticate Cloudflare CLI (one-time browser login, $0 no card)
+npx cf auth login
+
+# 3. Deploy Worker & upload only your 7 runtime secrets atomically via --secrets-file
+npm run deploy:setup
+
+# 4. Mint /up1.<token> URL in your browser UI (enter ADMIN_TOKEN -> Generate URLs), then lock strangers out:
+npm run deploy:lock
+```
+
+### Local Development, Tests & GitHub Pages UI
+
+```powershell
 npm run typecheck
 npm run lint
 npm test
 npm run dev
 ```
 
-For static **GitHub Pages** hosting, enable **Settings -> Pages -> Deploy from a branch -> `main` -> `/docs`**.
-
-To tear down completely anytime: delete `unifiedposter` via `npx cf workers delete unifiedposter` (and `npx cf r2 buckets delete unifiedposter-artwork` if Option B was used).
+For static **GitHub Pages** hosting, enable **Settings -> Pages -> Deploy from a branch -> `main` -> `/docs`**.  
+To delete everything cleanly anytime: `npx cf workers delete unifiedposter`.
 
 ---
 
 ## Guides
 
-- [Architecture, Anime Parity & Caching](guides/ARCHITECTURE.md)
-- [Configuration, API & Posters+ Baseline Mapping](guides/CONFIGURATION.md)
-- [Deployment, Security, Local Testing & Rollback](guides/DEPLOYMENT.md)
-- [Benchmark Report (Before vs After)](guides/BENCHMARK-REPORT.md)
+* [Architecture, Anime Parity, Decision Flow & Caching](guides/ARCHITECTURE.md)
+* [Configuration, API Endpoints & Posters+ Baseline Mapping](guides/CONFIGURATION.md)
+* [Cloudflare Free Deployment, Security Lockdown & Rollback](guides/DEPLOYMENT.md)
+* [Benchmark Report (Before vs After)](guides/BENCHMARK-REPORT.md)
 
 ---
 
 ## Author, Credits & License
 
-- **Author & Maintainer:** **Biraj Sarkar** ([iambiraj.vercel.app](https://iambiraj.vercel.app) · [@Biraj2004](https://github.com/Biraj2004) · `birajsarkar67@gmail.com`)
-- **Upstream Projects Studied & Credited:** [UmbraProjects/PostersPlus](https://github.com/UmbraProjects/PostersPlus) (`AGPL-3.0`), [Eful97/Pictorium](https://github.com/Eful97/Pictorium) (`AGPL-3.0` + Section 7(b)), [Biraj2004/UNI-Metadata-Sync](https://github.com/Biraj2004/UNI-Metadata-Sync) (`AGPL-3.0-or-later`), [NuvioMedia/NuvioMobile](https://github.com/NuvioMedia/NuvioMobile) (`GPL-3.0`), [Biraj2004/nuvio-web-enhanced](https://github.com/Biraj2004/nuvio-web-enhanced), [cedya77/aiometadata](https://github.com/cedya77/aiometadata), [atharvkharbade/anisync-addon](https://github.com/atharvkharbade/anisync-addon), [Stremio/stremio-addon-sdk](https://github.com/Stremio/stremio-addon-sdk), and [Kometa-Team/Anime-IDs](https://github.com/Kometa-Team/Anime-IDs) (`MIT`). See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) and [NOTICE](NOTICE) for full pinned revisions and attribution details.
-- **License:** [GNU AGPL-3.0-or-later](LICENSE).
+* **Author & Maintainer:** **Biraj Sarkar** ([iambiraj.vercel.app](https://iambiraj.vercel.app) · [@Biraj2004](https://github.com/Biraj2004) · `birajsarkar67@gmail.com`)
+* **Upstream & Ecosystem Projects Studied & Credited:** [UmbraProjects/PostersPlus](https://github.com/UmbraProjects/PostersPlus) (`AGPL-3.0`), [Eful97/Pictorium](https://github.com/Eful97/Pictorium) (`AGPL-3.0` + Section 7(b)), [Biraj2004/UNI-Metadata-Sync](https://github.com/Biraj2004/UNI-Metadata-Sync) (`AGPL-3.0-or-later`), [NuvioMedia/NuvioMobile](https://github.com/NuvioMedia/NuvioMobile) (`GPL-3.0`), [Biraj2004/nuvio-web-enhanced](https://github.com/Biraj2004/nuvio-web-enhanced), [Biraj2004/torbox-library-sync-addon](https://github.com/Biraj2004/torbox-library-sync-addon) (`AGPL-3.0`), [Biraj2004/nuvio-google-search](https://github.com/Biraj2004/nuvio-google-search) (`MIT`), [cedya77/aiometadata](https://github.com/cedya77/aiometadata), [atharvkharbade/anisync-addon](https://github.com/atharvkharbade/anisync-addon), [Stremio/stremio-addon-sdk](https://github.com/Stremio/stremio-addon-sdk), and [Kometa-Team/Anime-IDs](https://github.com/Kometa-Team/Anime-IDs) (`MIT`). See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) and [NOTICE](NOTICE).
+* **License:** [GNU AGPL-3.0-or-later](LICENSE).

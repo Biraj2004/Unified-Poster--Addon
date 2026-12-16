@@ -17,7 +17,7 @@
 
 - **UnifiedMeta Global URL (One URL for Everything — Movies, TV, Anime, Portrait, Landscape, Logo):**  
   `https://<worker-host>/poster?id={id}&tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&type={type}&shape={shape}`
-- **AIOMetadata / Nuvio Global URL (Single Template):**  
+- **AIOMetadata / Nuvio Global URL (Returns `404` on True Miss so Backup Failover Runs; add `&placeholder=1` for Slate PNG):**  
   `https://<worker-host>/poster?tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&stremio_id={id}&type={type}&shape={shape}`
 - **Optional Standalone Logo URL (only if a client requires a separate logo-only endpoint):**  
   `https://<worker-host>/logo?id={id}&tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&type={type}`
@@ -49,7 +49,8 @@
 | `badge_pos` | `bp` | `top_left` | `top_left`, `top_right`, `bottom_left`, `bottom_right`, `hidden` | Preferred rating pill placement (collision fallback moves to free corner). |
 | `poster_source_anime` | `psa` | `tvdb` | `tvdb`, `tmdb`, `fanart`, `native` | Anime poster source preference when season identity is verified. |
 | `anime_provider_art` | `apa` | `tvdb` | `tvdb`, `tmdb`, `fanart`, `native` | Anime backdrop/logo provider preference. |
-| `use_original_art` | `uoa` | `0` (`false`) | `1`/`true`, `0`/`false` | Default `0` picks verified community-voted textless art + transparent title logo overlay (with automatic fallback to titled art if textless/logo is missing). Set `1` to keep titled original-language portrait posters without logo overlay. |
+| `use_original_art` | `uoa` | `0` (`false`) | `1`/`true`, `0`/`false` | Default `0` picks verified community-voted textless art + transparent title logo overlay (with automatic swap to titled art if textless/logo fails). Set `1` to keep official titled original-language portrait posters strictly above blank textless uploads without logo overlay. |
+| `placeholder` | — | `0` (`false`) | `1`/`true`, `0`/`false` | Omit (`0`) for UnifiedMeta/AIOMetadata so HTTP `404` triggers their native/backup poster failover; set `1` on standalone direct URLs to return a compact dark-slate PNG when zero upstream artwork exists anywhere (`5 min` TTL, `0` Images transforms). |
 | `original_labels` | `ol` | `en` | ISO-639-1 (`en`, `bn`, `ja`, `hi`, ...) | Preferred localized output language. |
 | `mw` / `tw` | — | `lb:.99,tk:.01` / `tk:.8,rt:.2` | `<src>:<weight>,...` | Movie & TV weighted rating formulas (`src/enrichment/ratings.ts`). Included in cache key digest. |
 
