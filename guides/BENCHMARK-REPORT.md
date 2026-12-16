@@ -59,4 +59,4 @@ Executed live against `http://127.0.0.1:8788/poster` (TMDB + Fanart.tv + Kitsu +
 
 1. End-to-end Workers Caching (`ArtworkCacheTier` `Cf-Cache-Status: HIT`) & R2 L2 hit timings across `100–200` real titles.
 2. Live Cloudflare dashboard verification of whether chained `.draw()` operations count as `1` or `1 + N` billed unique transformations.
-3. Physical Airtel 5G / Jio 5G / `256 Kbps` USB mobile browser & Nuvio Android `1.0.1` catalog-row comparisons against Direct Posters+ and Pictorium.
+3. Physical Airtel 5G / Jio 5G / `256 Kbps` USB mobile browser & Nuvio Android `1.0.1` catalog-row comparisons against Direct Posters+.

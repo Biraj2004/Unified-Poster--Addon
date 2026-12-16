@@ -105,7 +105,7 @@ Static GitHub Pages (`https://biraj2004.github.io/Unified-Poster--Addon/`) serve
 </details>
 
 <details>
-<summary><strong>Why use UnifiedPoster instead of Posters+, Pictorium, or RPDB?</strong></summary>
+<summary><strong>Why use UnifiedPoster instead of Posters+ or RPDB?</strong></summary>
 
 1. **Zero Season/Anime Pollution:** Prevents Season 2+ cours, OVAs, and specials (*Bleach TYBW*, *Demon Slayer* arcs, split cours) from collapsing onto Season 1 parent art, while dynamically chaining Kitsu -> AniList (`PREQUEL` relation check) -> TVDB -> TMDB Animation (`genre 16`) for niche/old/movie anime without bloated lookup tables.
 2. **No Double-Logo Overlap:** Community-voted TMDB textless confidence (`voteCount >= 2`), explicit `isTextless: false` locks on fallback/Kitsu/AniList art, and landscape textless selection stop logos from double-stamping over already-titled posters.
