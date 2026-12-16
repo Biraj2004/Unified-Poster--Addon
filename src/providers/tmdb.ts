@@ -100,6 +100,32 @@ export async function findTmdbByImdb(
   return { status: "ok", data: { tmdbId: hit, mediaType: expectedType } };
 }
 
+export async function findTmdbByTvdb(
+  fetchFn: UpstreamFetch,
+  apiKey: string | undefined,
+  tvdbId: number,
+  expectedType: "movie" | "series",
+  signal?: AbortSignal,
+): Promise<ProviderResult<{ readonly tmdbId: number; readonly mediaType: "movie" | "series" }>> {
+  if (!apiKey || expectedType !== "series") return { status: "skipped" };
+  const url = new URL(`${TMDB_API_BASE}/find/${encodeURIComponent(String(tvdbId))}`);
+  url.searchParams.set("external_source", "tvdb_id");
+  url.searchParams.set("api_key", apiKey);
+
+  const res = await fetchBoundedJson<{
+    tv_results?: Array<{ id?: number }>;
+  }>(fetchFn, url, { timeoutMs: 2200, signal });
+
+  if (!res.ok) {
+    return { status: res.status, retryAfterSec: res.retryAfterSec };
+  }
+  const hit = res.data.tv_results?.[0]?.id;
+  if (!hit || !Number.isSafeInteger(hit) || hit <= 0) {
+    return { status: "not_found" };
+  }
+  return { status: "ok", data: { tmdbId: hit, mediaType: "series" } };
+}
+
 export async function fetchTmdbArtwork(
   fetchFn: UpstreamFetch,
   apiKey: string | undefined,

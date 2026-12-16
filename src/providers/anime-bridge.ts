@@ -47,39 +47,49 @@ export async function discoverTmdbAnimeMatch(
 ): Promise<{ readonly tmdbId: number } | undefined> {
   if (!apiKey || !params.title || params.releaseYear === undefined) return undefined;
 
-  const endpoint = params.mediaType === "movie" ? "movie" : "tv";
-  const url = new URL(`${TMDB_API_BASE}/search/${endpoint}`);
-  url.searchParams.set("api_key", apiKey);
-  url.searchParams.set("query", params.title);
-  url.searchParams.set("include_adult", "false");
+  const queries = [params.title];
+  if (
+    params.originalTitle &&
+    normalizeTitle(params.originalTitle) !== normalizeTitle(params.title)
+  ) {
+    queries.push(params.originalTitle);
+  }
 
-  const res = await fetchBoundedJson<{ readonly results?: readonly TmdbSearchRow[] }>(
-    fetchFn,
-    url,
-    { timeoutMs: 1800, signal: params.signal },
-  );
-  if (!res.ok || !Array.isArray(res.data.results)) return undefined;
+  for (const query of queries) {
+    const endpoint = params.mediaType === "movie" ? "movie" : "tv";
+    const url = new URL(`${TMDB_API_BASE}/search/${endpoint}`);
+    url.searchParams.set("api_key", apiKey);
+    url.searchParams.set("query", query);
+    url.searchParams.set("include_adult", "false");
 
-  for (const row of res.data.results) {
-    if (!row.id || !Number.isSafeInteger(row.id) || row.id <= 0) continue;
-    if (!Array.isArray(row.genre_ids) || !row.genre_ids.includes(16)) continue;
-
-    const lang = row.original_language?.toLowerCase();
-    if (lang && lang !== "ja") continue;
-
-    const dateStr = row.release_date ?? row.first_air_date ?? "";
-    const rowYear = /^\d{4}/.test(dateStr) ? Number(dateStr.slice(0, 4)) : undefined;
-    if (rowYear === undefined || Math.abs(rowYear - params.releaseYear) > 1) continue;
-
-    const rowTitles = [row.title, row.name, row.original_title, row.original_name].filter(
-      (t): t is string => Boolean(t && t.trim().length > 0),
+    const res = await fetchBoundedJson<{ readonly results?: readonly TmdbSearchRow[] }>(
+      fetchFn,
+      url,
+      { timeoutMs: 1800, signal: params.signal },
     );
-    const inputTitles = [params.title, params.originalTitle].filter(
-      (t): t is string => Boolean(t && t.trim().length > 0),
-    );
-    const matched = inputTitles.some((src) => rowTitles.some((cand) => titlesCompatible(src, cand)));
-    if (matched) {
-      return { tmdbId: row.id };
+    if (!res.ok || !Array.isArray(res.data.results)) continue;
+
+    for (const row of res.data.results) {
+      if (!row.id || !Number.isSafeInteger(row.id) || row.id <= 0) continue;
+      if (!Array.isArray(row.genre_ids) || !row.genre_ids.includes(16)) continue;
+
+      const lang = row.original_language?.toLowerCase();
+      if (lang && lang !== "ja") continue;
+
+      const dateStr = row.release_date ?? row.first_air_date ?? "";
+      const rowYear = /^\d{4}/.test(dateStr) ? Number(dateStr.slice(0, 4)) : undefined;
+      if (rowYear === undefined || Math.abs(rowYear - params.releaseYear) > 1) continue;
+
+      const rowTitles = [row.title, row.name, row.original_title, row.original_name].filter(
+        (t): t is string => Boolean(t && t.trim().length > 0),
+      );
+      const inputTitles = [params.title, params.originalTitle].filter(
+        (t): t is string => Boolean(t && t.trim().length > 0),
+      );
+      const matched = inputTitles.some((src) => rowTitles.some((cand) => titlesCompatible(src, cand)));
+      if (matched) {
+        return { tmdbId: row.id };
+      }
     }
   }
 

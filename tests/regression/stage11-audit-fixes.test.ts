@@ -267,4 +267,26 @@ describe("Stage 11 independent audit fixes", () => {
     expect(data.results.some((r) => r.id === "tmdb:30984")).toBe(true);
     expect(data.results.some((r) => r.id === "kitsu:43078")).toBe(true);
   });
+
+  it("returns crisp raster PNG when ?placeholder=1 on artwork_unavailable while keeping 404 default for UnifiedMeta", async () => {
+    const notFoundFetch = async () => new Response("nope", { status: 404 });
+
+    const defaultRes = await handleArtworkRequest(
+      new Request("https://poster.example.com/poster?id=tt1375666&type=movie&shape=poster"),
+      new URL("https://poster.example.com/poster?id=tt1375666&type=movie&shape=poster"),
+      { env: {}, fetchFn: notFoundFetch, credentials: {} },
+    );
+    expect(defaultRes.status).toBe(404);
+
+    const placeholderRes = await handleArtworkRequest(
+      new Request("https://poster.example.com/poster?id=tt1375666&type=movie&shape=poster&placeholder=1"),
+      new URL("https://poster.example.com/poster?id=tt1375666&type=movie&shape=poster&placeholder=1"),
+      { env: {}, fetchFn: notFoundFetch, credentials: {} },
+    );
+    expect(placeholderRes.status).toBe(200);
+    expect(placeholderRes.headers.get("content-type")).toBe("image/png");
+    expect(placeholderRes.headers.get("x-unifiedposter-cache")).toBe("PLACEHOLDER");
+    const pngBytes = new Uint8Array(await placeholderRes.arrayBuffer());
+    expect(pngBytes.slice(0, 4)).toEqual(new Uint8Array([0x89, 0x50, 0x4e, 0x47]));
+  });
 });

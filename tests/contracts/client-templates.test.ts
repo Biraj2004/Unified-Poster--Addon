@@ -13,7 +13,10 @@ describe("Stage 8 client and integration contracts", () => {
     expect(templates.unifiedMetaTemplate).toContain("{tmdb_id?}");
     expect(templates.unifiedMetaTemplate).toContain("{imdb_id?}");
     expect(templates.unifiedMetaTemplate).toContain("{shape}");
+    expect(templates.unifiedMetaTemplate).not.toContain("placeholder=1");
     expect(templates.aiometadataTemplate).toContain("{stremio_id}".replace("stremio_id", "id"));
+    expect(templates.aiometadataTemplate).toContain("placeholder=1");
+    expect(templates.nuvioTemplate).toContain("placeholder=1");
     expect(templates.standaloneLogoTemplate).toContain("/logo?");
     expect(templates.episodeThumbnailTemplate).toContain("/thumbnail?");
 

@@ -70,10 +70,26 @@ export function validateMappingCandidate(
     };
   }
 
+  const expectedTmdbId =
+    identity.contentType === "movie"
+      ? identity.externalIds.tmdbMovieId
+      : identity.externalIds.tmdbTvId;
+  const expectedTvdbId =
+    identity.contentType === "movie"
+      ? identity.externalIds.tvdbMovieId
+      : identity.externalIds.tvdbSeriesId;
+
+  const hasExactGeneralDbId =
+    (candidate.source === "tmdb" || candidate.source === "tvdb") &&
+    ((identity.externalIds.imdbId !== undefined && candidate.imdbId === identity.externalIds.imdbId) ||
+      (expectedTmdbId !== undefined && candidate.tmdbId === expectedTmdbId) ||
+      (expectedTvdbId !== undefined && candidate.tvdbId === expectedTvdbId));
+
   // Never collapse anime <-> live-action adaptations (e.g., Tomodachi Game anime vs 2017/2022 drama).
+  // Allow an animation entry fetched by exact matching TMDB/TVDB ID when the caller sent generic `movie`/`series`.
   if (
     (identity.isAnime && candidate.isAnime === false) ||
-    (!identity.isAnime && candidate.isAnime === true)
+    (!identity.isAnime && candidate.isAnime === true && !hasExactGeneralDbId)
   ) {
     return {
       accepted: false,
@@ -95,15 +111,6 @@ export function validateMappingCandidate(
       confidence: "conflicting",
     };
   }
-
-  const expectedTmdbId =
-    identity.contentType === "movie"
-      ? identity.externalIds.tmdbMovieId
-      : identity.externalIds.tmdbTvId;
-  const expectedTvdbId =
-    identity.contentType === "movie"
-      ? identity.externalIds.tvdbMovieId
-      : identity.externalIds.tvdbSeriesId;
 
   // Allow parent-series IMDb/year drift when verified multi-season parent series metadata (TMDB/TVDB)
   // explicitly matches the mapped parent TMDB/TVDB ID and target season > 1 (e.g. Bleach TYBW sharing parent 30984/74796).

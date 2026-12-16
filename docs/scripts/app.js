@@ -620,7 +620,7 @@ async function generateTemplates() {
 
   if (!hasAnyKey) {
     $("tpl-unifiedmeta").value = `${workerOrigin}/poster?id={id}&tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&type={type}&shape={shape}&${queryPreset}`;
-    $("tpl-aiometadata").value = `${workerOrigin}/poster?tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&stremio_id={id}&type={type}&shape={shape}&${queryPreset}`;
+    $("tpl-aiometadata").value = `${workerOrigin}/poster?tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&stremio_id={id}&type={type}&shape={shape}&placeholder=1&${queryPreset}`;
     $("tpl-logo").value = `${workerOrigin}/logo?id={id}&tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&type={type}&${queryPreset}`;
     $("tpl-thumbnail").value = `${workerOrigin}/thumbnail?id={id}&tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&type={type}&season={season}&episode={episode}&${queryPreset}`;
     $("templates-box").hidden = false;

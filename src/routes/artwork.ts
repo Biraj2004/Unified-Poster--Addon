@@ -13,6 +13,7 @@ import { resolveBaseIdentity } from "../identity/resolve.ts";
 import { resolveLogoSelection } from "../logos/resolve.ts";
 import { fetchMdbListRatings } from "../providers/mdblist.ts";
 import { composeArtwork } from "../render/compose.ts";
+import { createSolidRgbaPng } from "../render/png-fixture.ts";
 import { validateRenderedImage } from "../render/validate.ts";
 import { isolateResourceTracker } from "../resources/accounting.ts";
 import { evaluateRenderAdmission } from "../resources/admission.ts";
@@ -104,6 +105,36 @@ export async function handleArtworkRequest(
   );
 
   const trustedFb = url.searchParams.get("fb");
+  const wantPlaceholder =
+    url.searchParams.get("placeholder") === "1" || url.searchParams.get("placeholder") === "true";
+  const isHead = request.method === "HEAD";
+
+  const buildNeutralPlaceholder = (reason: string): Response => {
+    const w = profile.shape === "landscape" ? 160 : 100;
+    const h = profile.shape === "landscape" ? 90 : 150;
+    const bytes = createSolidRgbaPng(w, h, (x, y) => {
+      const border = x < 2 || x >= w - 2 || y < 2 || y >= h - 2;
+      if (border) return [38, 49, 64, 255];
+      const cx = Math.abs(x - w / 2);
+      const cy = Math.abs(y - h / 2);
+      // Subtle centered emblem lines on dark charcoal slate
+      if ((cy < 2 && cx < 16) || (cy >= 6 && cy < 8 && cx < 10)) {
+        return [68, 86, 108, 255];
+      }
+      const grad = Math.round((y / h) * 10);
+      return [17 + grad, 22 + grad, 30 + grad, 255];
+    });
+    return new Response(isHead ? null : bytes, {
+      status: 200,
+      headers: artworkResponseHeaders({
+        "content-type": "image/png",
+        "cache-control": "public, max-age=300",
+        "x-unifiedposter-cache": "PLACEHOLDER",
+        "x-unifiedposter-fallback": reason,
+      }),
+    });
+  };
+
   const fallbackOnFailure = (permanent: boolean, reason: string): Response => {
     const decision = selectSafeFallback({
       trustedFallbackUrl: trustedFb,
@@ -120,6 +151,13 @@ export async function handleArtworkRequest(
           "x-unifiedposter-fallback": reason,
         }),
       });
+    }
+    if (
+      wantPlaceholder &&
+      profile.shape !== "logo" &&
+      (reason === "artwork_unavailable" || reason === "ambiguous_identity")
+    ) {
+      return buildNeutralPlaceholder(reason);
     }
     return new Response(JSON.stringify({ ok: false, error: reason }), {
       status: decision.status,
@@ -180,7 +218,6 @@ export async function handleArtworkRequest(
     }
   }
 
-  const isHead = request.method === "HEAD";
   const bucket = deps.env.ARTWORK_BUCKET as R2Bucket | undefined;
   const r2Hit = await readR2Artwork(bucket, preliminaryKeys.primaryKey, { headOnly: isHead });
   if (bucket) isolateResourceTracker.recordR2ClassB(1);

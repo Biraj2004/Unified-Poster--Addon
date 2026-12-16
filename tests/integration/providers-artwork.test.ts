@@ -6,6 +6,7 @@ import { DEFAULT_RENDER_PROFILE } from "../../src/config/schema.ts";
 import { resolveBaseIdentity } from "../../src/identity/resolve.ts";
 import { resolveLogoSelection } from "../../src/logos/resolve.ts";
 import { __resetAniListCooldownForTest } from "../../src/providers/anilist.ts";
+import { discoverTmdbAnimeMatch } from "../../src/providers/anime-bridge.ts";
 import { __resetTvdbTokenCacheForTest } from "../../src/providers/tvdb.ts";
 import { redactUrlSecrets, validateExternalHttpsUrl } from "../../src/shared/http.ts";
 
@@ -403,5 +404,75 @@ describe("Stage 3 provider adapters, artwork ranking, and fallback", () => {
       { ...DEFAULT_RENDER_PROFILE, animePosterSource: "tvdb" },
     );
     expect(tvdbVsTmdb.primary?.source).toBe("tvdb");
+  });
+
+  it("bridges direct tvdb:<id> series requests to TMDB, promotes titled poster if zero logos exist, and falls back to originalTitle in anime bridge", async () => {
+    const tvdbOnlyFetch = async (url: URL) => {
+      if (url.hostname === "api.themoviedb.org" && url.pathname === "/3/find/76885") {
+        return Response.json({
+          tv_results: [{ id: 30991 }],
+        });
+      }
+      if (url.hostname === "api.themoviedb.org" && url.pathname === "/3/tv/30991") {
+        return Response.json({
+          id: 30991,
+          name: "Cowboy Bebop",
+          original_language: "ja",
+          first_air_date: "1998-04-03",
+          genres: [{ id: 16 }],
+          images: {
+            posters: [
+              { file_path: "/clean-no-logo.jpg", iso_639_1: null, vote_count: 10, vote_average: 7.0 },
+              { file_path: "/titled-en.jpg", iso_639_1: "en", vote_count: 8, vote_average: 6.5 },
+            ],
+            logos: [],
+          },
+        });
+      }
+      return new Response("Not Found", { status: 404 });
+    };
+
+    const byTvdb = resolveBaseIdentity({ id: "tvdb:76885", type: "series" })!;
+    const tvdbRes = await resolveArtworkForIdentity(
+      tvdbOnlyFetch,
+      byTvdb,
+      DEFAULT_RENDER_PROFILE,
+      { tmdbApiKey: "t-key" },
+    );
+    expect(tvdbRes.providerStatuses.tmdb_find_tvdb).toBe("ok");
+    // Since logos=[] -> no_logo, blank textless poster must be replaced by titled poster
+    expect(tvdbRes.selected?.url).toContain("titled-en.jpg");
+
+    const queriesSeen: string[] = [];
+    const bridgeOrigMatch = await discoverTmdbAnimeMatch(
+      async (url) => {
+        const q = url.searchParams.get("query") ?? "";
+        queriesSeen.push(q);
+        if (q === "劇場版「鬼滅の刃」無限列車編") {
+          return Response.json({
+            results: [
+              {
+                id: 635302,
+                title: "Demon Slayer -Kimetsu no Yaiba- The Movie: Mugen Train",
+                original_title: "劇場版「鬼滅の刃」無限列車編",
+                original_language: "ja",
+                release_date: "2020-10-16",
+                genre_ids: [16, 28],
+              },
+            ],
+          });
+        }
+        return Response.json({ results: [] });
+      },
+      "t-key",
+      {
+        title: "Demon Slayer Mugen Train Localized",
+        originalTitle: "劇場版「鬼滅の刃」無限列車編",
+        mediaType: "movie",
+        releaseYear: 2020,
+      },
+    );
+    expect(queriesSeen).toEqual(["Demon Slayer Mugen Train Localized", "劇場版「鬼滅の刃」無限列車編"]);
+    expect(bridgeOrigMatch?.tmdbId).toBe(635302);
   });
 });

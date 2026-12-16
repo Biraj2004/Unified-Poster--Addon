@@ -6,8 +6,9 @@ import { fetchAniListArtwork } from "../providers/anilist.ts";
 import { discoverTmdbAnimeMatch } from "../providers/anime-bridge.ts";
 import { fetchFanartArtwork } from "../providers/fanart.ts";
 import { fetchKitsuArtwork } from "../providers/kitsu.ts";
-import { fetchTmdbArtwork, findTmdbByImdb } from "../providers/tmdb.ts";
+import { fetchTmdbArtwork, findTmdbByImdb, findTmdbByTvdb } from "../providers/tmdb.ts";
 import { fetchTvdbArtwork } from "../providers/tvdb.ts";
+import { resolveLogoSelection } from "../logos/resolve.ts";
 import type { ArtworkCandidate, NormalizedProviderTitleData, ProviderStatus } from "../providers/types.ts";
 import { TRUSTED_ARTWORK_HOSTS, validateExternalHttpsUrl, type UpstreamFetch } from "../shared/http.ts";
 import { rankArtworkCandidates } from "./rank.ts";
@@ -78,7 +79,12 @@ export async function resolveArtworkForIdentity(
       ? identity.externalIds.tmdbMovieId
       : identity.externalIds.tmdbTvId;
 
-  // Bounded lookup: resolve IMDb -> TMDB only when TMDB ID is missing and TMDB key exists.
+  const tvdbId =
+    identity.contentType === "movie"
+      ? identity.externalIds.tvdbMovieId
+      : identity.externalIds.tvdbSeriesId;
+
+  // Bounded lookup: resolve IMDb -> TMDB or TVDB -> TMDB when TMDB ID is missing and TMDB key exists.
   if (!tmdbId && identity.externalIds.imdbId && creds.tmdbApiKey) {
     const found = await findTmdbByImdb(
       fetchFn,
@@ -91,7 +97,32 @@ export async function resolveArtworkForIdentity(
     if (found.status === "ok" && found.data) {
       tmdbId = found.data.tmdbId;
     }
+  } else if (!tmdbId && !identity.externalIds.imdbId && tvdbId && creds.tmdbApiKey && identity.contentType === "series") {
+    const foundTvdb = await findTmdbByTvdb(
+      fetchFn,
+      creds.tmdbApiKey,
+      tvdbId,
+      identity.contentType,
+      options.signal,
+    );
+    providerStatuses.tmdb_find_tvdb = foundTvdb.status;
+    if (foundTvdb.status === "ok" && foundTvdb.data) {
+      tmdbId = foundTvdb.data.tmdbId;
+    }
   }
+
+  const validationIdentity: CanonicalContentIdentity =
+    tmdbId !== undefined
+      ? {
+          ...identity,
+          externalIds: {
+            ...identity.externalIds,
+            ...(identity.contentType === "movie"
+              ? { tmdbMovieId: identity.externalIds.tmdbMovieId ?? tmdbId }
+              : { tmdbTvId: identity.externalIds.tmdbTvId ?? tmdbId }),
+          },
+        }
+      : identity;
 
   const tasks: Array<Promise<void>> = [];
 
@@ -111,17 +142,13 @@ export async function resolveArtworkForIdentity(
         if (res.status === "ok" && res.data) {
           originalLanguage ??= res.data.originalLanguage;
           releaseYear ??= res.data.releaseYear;
-          allCandidates.push(...collectVerifiedArtworks(identity, res.data));
+          allCandidates.push(...collectVerifiedArtworks(validationIdentity, res.data));
         }
       }),
     );
   }
 
   let tvdbFetched = false;
-  const tvdbId =
-    identity.contentType === "movie"
-      ? identity.externalIds.tvdbMovieId
-      : identity.externalIds.tvdbSeriesId;
   if (tvdbId && creds.tvdbApiKey) {
     tvdbFetched = true;
     tasks.push(
@@ -133,7 +160,7 @@ export async function resolveArtworkForIdentity(
         if (res.status === "ok" && res.data) {
           originalLanguage ??= res.data.originalLanguage;
           releaseYear ??= res.data.releaseYear;
-          allCandidates.push(...collectVerifiedArtworks(identity, res.data));
+          allCandidates.push(...collectVerifiedArtworks(validationIdentity, res.data));
         }
       }),
     );
@@ -302,7 +329,16 @@ export async function resolveArtworkForIdentity(
       );
       providerStatuses.tmdb = tmdbRes.status;
       if (tmdbRes.status === "ok" && tmdbRes.data) {
-        allCandidates.push(...collectVerifiedArtworks(identity, tmdbRes.data));
+        const bridgedIdentity: CanonicalContentIdentity = {
+          ...validationIdentity,
+          externalIds: {
+            ...validationIdentity.externalIds,
+            ...(identity.contentType === "movie"
+              ? { tmdbMovieId: bridgeMatch.tmdbId }
+              : { tmdbTvId: bridgeMatch.tmdbId }),
+          },
+        };
+        allCandidates.push(...collectVerifiedArtworks(bridgedIdentity, tmdbRes.data));
       }
     }
   }
@@ -344,9 +380,21 @@ export async function resolveArtworkForIdentity(
 
   const ranked = rankArtworkCandidates(filteredCandidates, enrichedIdentity, profile);
   const logos = allCandidates.filter((c) => c.kind === "logo" && c.titleIdentityVerified);
+  let selected = ranked.primary;
+
+  // Never serve an unlabelled blank textless portrait poster when zero verified logos exist.
+  if (
+    profile.shape === "poster" &&
+    !profile.useOriginalArt &&
+    selected?.isTextless === true &&
+    resolveLogoSelection(logos, enrichedIdentity, profile, { selectedArtwork: selected }).action === "no_logo"
+  ) {
+    const titledFallback = ranked.ranked.find((c) => c.isTextless === false);
+    if (titledFallback) selected = titledFallback;
+  }
 
   return {
-    selected: ranked.primary,
+    selected,
     candidates: ranked.ranked,
     logos,
     originalLanguage,
