@@ -8,6 +8,8 @@ import type { EpisodeCoordinates } from "../identity/types.ts";
 import { validateExternalHttpsUrl } from "../shared/http.ts";
 
 const TMDB_STILL_PATH_RE = /^\/[A-Za-z0-9_-]+\.(?:jpe?g|png|webp)$/i;
+const PLACEHOLDER_EPISODE_THUMBNAIL =
+  /(?:^|\/)(?:missing[-_]?thumbnail|no[-_]?thumbnail|default[-_]?thumbnail|empty[-_]?thumbnail|placeholder[-_]?thumbnail|episode[-_]?placeholder)\.(?:png|jpe?g|webp|svg)$/i;
 const ALLOWED_STILL_HOSTS = new Set(["image.tmdb.org", "artworks.thetvdb.com", "media.kitsu.app"]);
 
 export interface EpisodeThumbnailPlan {
@@ -25,11 +27,16 @@ export function resolveSafeEpisodeStillUrl(rawStill: string | null | undefined):
   if (!trimmed || trimmed.length > 512 || trimmed.includes("..")) return undefined;
 
   if (TMDB_STILL_PATH_RE.test(trimmed)) {
-    return `https://image.tmdb.org/t/p/w780${trimmed}`;
+    return PLACEHOLDER_EPISODE_THUMBNAIL.test(trimmed)
+      ? undefined
+      : `https://image.tmdb.org/t/p/w780${trimmed}`;
   }
 
   const parsed = validateExternalHttpsUrl(trimmed, ALLOWED_STILL_HOSTS);
-  return parsed?.href;
+  if (!parsed || PLACEHOLDER_EPISODE_THUMBNAIL.test(parsed.pathname)) {
+    return undefined;
+  }
+  return parsed.href;
 }
 
 export function buildEpisodeThumbnailPlan(input: {

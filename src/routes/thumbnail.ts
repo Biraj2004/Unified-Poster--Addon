@@ -1,6 +1,6 @@
 import { selectSafeFallback } from "../artwork/fallback.ts";
 import { resolveArtworkForIdentity, type ProviderCredentials } from "../artwork/resolve.ts";
-import { buildEpisodeThumbnailPlan } from "../artwork/thumbnails.ts";
+import { buildEpisodeThumbnailPlan, resolveSafeEpisodeStillUrl } from "../artwork/thumbnails.ts";
 import { coalesceInflight } from "../cache/deduplicate.ts";
 import { readEdgeCache, writeEdgeCache } from "../cache/edge.ts";
 import { buildArtworkCacheKeys } from "../cache/keys.ts";
@@ -96,7 +96,7 @@ export async function handleThumbnailRequest(
   const isHead = request.method === "HEAD";
   const epRatingRaw = url.searchParams.get("ep_rating");
 
-  let rawStill = url.searchParams.get("still") ?? url.searchParams.get("fb");
+  let rawStill = resolveSafeEpisodeStillUrl(url.searchParams.get("still") ?? url.searchParams.get("fb"));
   if (!rawStill && deps.credentials) {
     const stillArt = await resolveArtworkForIdentity(
       deps.fetchFn,

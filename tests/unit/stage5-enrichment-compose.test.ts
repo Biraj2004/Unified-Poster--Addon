@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_RENDER_PROFILE } from "../../src/config/schema.ts";
+import { resolveSafeEpisodeStillUrl } from "../../src/artwork/thumbnails.ts";
 import {
   CLASSIFICATION_LABELS,
   normalizeEpisodeClassification,
@@ -142,5 +143,15 @@ describe("Stage 5 rating normalization, annotations, and composition", () => {
     expect(landscapeResult.layout.ratingBadge).toBeDefined();
     expect(mock.textsDrawn).toContain("8.7");
     expect(mock.textsDrawn).toContain("S2");
+  });
+
+  it("strips placeholder episode thumbnails so aligned TMDB stills can backfill cleanly", () => {
+    expect(
+      resolveSafeEpisodeStillUrl("https://image.tmdb.org/t/p/w780/missing_thumbnail.png"),
+    ).toBeUndefined();
+    expect(resolveSafeEpisodeStillUrl("/no_thumbnail.jpg")).toBeUndefined();
+    expect(resolveSafeEpisodeStillUrl("/abc123_still.jpg")).toBe(
+      "https://image.tmdb.org/t/p/w780/abc123_still.jpg",
+    );
   });
 });
