@@ -90,9 +90,17 @@ Instead of pasting a Posters+ URL into `UNI-Metadata-Sync`'s custom poster URL s
 ## Frequently Asked Questions (FAQ)
 
 <details>
-<summary><strong>Why is a Worker URL needed, and should I deploy my own?</strong></summary>
+<summary><strong>Do I need a credit card or billing on Cloudflare, and how do I stay $0 Free?</strong></summary>
 
-Static GitHub Pages only serves HTML/CSS/JS (`docs/`). Actual provider lookups (TMDB, TVDB, Kitsu, AniList, MDBList, Fanart), Cloudflare Images composition, R2 caching, and API key sealing require a backend Worker (`npx cf deploy` on your free Cloudflare account). Deploying your own Worker keeps all API keys under your control and isolates your `10,000 req/day` Free quota. When opened directly on your Worker domain (`*.workers.dev`), **Worker Base URL** auto-fills automatically.
+1. **Zero-Card Default Mode (`npx cf deploy`):** Uses **Workers Free** (`100,000 req/day`) + **Images Free** (`5,000` unique transformations/month) + **Workers Edge Cache** (`ArtworkCacheTier`). **No credit card or billing activation is required.** When Cloudflare Images Free reaches `5,000` monthly transforms, it hard-stops new unseen transforms with error `9422` (`$0` surprise charges).
+2. **Optional R2 Persistence (`npx cf deploy -m r2`):** Adds 30-day multi-PoP R2 storage (`10 GB`, `1M Class A`, `10M Class B` included free/mo). Enabling R2 on Cloudflare requires a card/PayPal on file and has **no platform hard spending cap**, so keep R2 disabled unless you need multi-month persistence, enable Cloudflare billing notifications, and lock your Worker (`REQUIRE_SIGNED_PUBLIC_URLS="true"`).
+
+</details>
+
+<details>
+<summary><strong>Why is a Worker URL needed, and how do I stop strangers from using my quota?</strong></summary>
+
+Static GitHub Pages (`https://biraj2004.github.io/Unified-Poster--Addon/`) serves only HTML/CSS/JS. Anyone wanting to use UnifiedPoster brings their own free Cloudflare Worker (**Bring Your Own Worker**) by deploying in 4 commands below — zero load touches your account. On your own Worker, once you seal your `/up1.<token>` URL, set `REQUIRE_SIGNED_PUBLIC_URLS="true"` in Worker settings: unsigned `/poster`, unauthenticated `POST /api/setup`, and server-key `/api/search` all return HTTP `403` (`0` quota consumed). Deleting the Worker stops all Workers and Images usage immediately.
 
 </details>
 
@@ -131,27 +139,57 @@ No. `UNI-Metadata-Sync` delivers catalogs and episode metadata directly (`0 ms` 
 
 ---
 
-## Quick Start
+## Deploy Your Own Free Cloudflare Worker (Quick Start)
+
+### Option A: Zero-Card Free Tier (Recommended Default — Workers Free + Images Free + Edge Cache)
+
+No credit card required; Cloudflare hard-stops at Free allowances:
 
 ```bash
+git clone https://github.com/Biraj2004/Unified-Poster--Addon.git
+cd Unified-Poster--Addon
 npm ci
-npm run typecheck
-npm run lint
-npm test
-npm run build
-npm run deploy:dry-run
-npm run verify:resources
+npx cf auth login
+npm run deploy
 ```
 
-For local Cloudflare `workerd` development:
+Set your Worker secrets (Dashboard -> **Workers & Pages -> `unifiedposter` -> Settings -> Variables and Secrets**, or via CLI):
+
+```bash
+npx cf workers secrets update ADMIN_TOKEN --worker unifiedposter --type secret_text --text "<64-char-hex>"
+npx cf workers secrets update POSTER_SIGNING_SECRET --worker unifiedposter --type secret_text --text "<64-char-hex>"
+npx cf workers secrets update TMDB_API_KEY --worker unifiedposter --type secret_text --text "<YOUR_TMDB_KEY>"
+# Optional enrichment keys:
+# npx cf workers secrets update FANART_API_KEY --worker unifiedposter --type secret_text --text "<YOUR_FANART_KEY>"
+# npx cf workers secrets update TVDB_API_KEY --worker unifiedposter --type secret_text --text "<YOUR_TVDB_KEY>"
+# npx cf workers secrets update MDBLIST_API_KEY --worker unifiedposter --type secret_text --text "<YOUR_MDBLIST_KEY>"
+```
+
+1. Open `https://unifiedposter.<your-subdomain>.workers.dev/`, configure your preferences (enter **Worker Admin Passcode** under Advanced Settings if locking right away), and copy your **UnifiedMeta Global URL** (`/up1.<token>/poster?...`).
+2. Lock down your Worker against uninvited internet traffic by setting `REQUIRE_SIGNED_PUBLIC_URLS="true"` in Worker Variables.
+
+### Option B: Optional R2 30-Day Cache (`deploy:r2`)
+
+Only if you have enabled Cloudflare R2 + Billing Notifications and want 30-day R2 + LKG persistence:
+
+```bash
+npx cf r2 buckets create unifiedposter-artwork
+npm run deploy:r2
+```
+
+### Local Development & Static GitHub Pages UI
 
 ```bash
 copy .dev.vars.example .dev.vars
-# Populate TMDB_API_KEY, TVDB_API_KEY, MDBLIST_API_KEY, ADMIN_TOKEN, POSTER_SIGNING_SECRET
+npm run typecheck
+npm run lint
+npm test
 npm run dev
 ```
 
 For static **GitHub Pages** hosting, enable **Settings -> Pages -> Deploy from a branch -> `main` -> `/docs`**.
+
+To tear down completely anytime: delete `unifiedposter` via `npx cf workers delete unifiedposter` (and `npx cf r2 buckets delete unifiedposter-artwork` if Option B was used).
 
 ---
 

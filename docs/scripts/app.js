@@ -502,7 +502,9 @@ async function runTitleSearch() {
   $("btn-search").disabled = true;
   const headers = {};
   const userTmdb = $("key-tmdb").value.trim();
+  const adminToken = $("key-admin") ? $("key-admin").value.trim() : "";
   if (userTmdb) headers["x-tmdb-key"] = userTmdb;
+  if (adminToken) headers["x-admin-token"] = adminToken;
 
   try {
     const res = await fetch(`${workerOrigin}/api/search?q=${encodeURIComponent(q)}`, { headers });
@@ -583,7 +585,13 @@ async function loadHealth() {
     const res = await fetch(`${origin}/api/health`);
     if (!res.ok) throw new Error("not_ok");
     const data = await res.json();
-    textEl.textContent = data.ok ? `Ready · v${data.version} (${data.rendererVersion})` : "Degraded";
+    if (!data.ok) {
+      textEl.textContent = "Degraded";
+      return;
+    }
+    const lockTag = data.bindings?.locked ? " · Private Locked" : "";
+    const r2Tag = data.bindings?.r2 ? "" : " · Edge-Only Free";
+    textEl.textContent = `Ready · v${data.version} (${data.rendererVersion})${r2Tag}${lockTag}`;
   } catch {
     textEl.textContent = window.location.hostname.endsWith("github.io")
       ? "Static Mode · Enter Worker URL"
@@ -623,9 +631,12 @@ async function generateTemplates() {
 
   feedback.textContent = "Sealing private configuration...";
   try {
+    const setupHeaders = { "content-type": "application/json" };
+    const adminToken = $("key-admin") ? $("key-admin").value.trim() : "";
+    if (adminToken) setupHeaders["x-admin-token"] = adminToken;
     const res = await fetch(`${workerOrigin}/api/setup`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: setupHeaders,
       body: JSON.stringify(payload),
     });
     const data = await res.json();
@@ -642,6 +653,7 @@ async function generateTemplates() {
     $("key-tvdb").value = "";
     $("key-mdblist").value = "";
     $("key-fanart").value = "";
+    if ($("key-admin")) $("key-admin").value = "";
     $("templates-box").hidden = false;
     feedback.textContent = "Sealed AES-256-GCM up1. templates generated and secret inputs cleared.";
     $("templates-box").scrollIntoView({ behavior: "smooth", block: "nearest" });

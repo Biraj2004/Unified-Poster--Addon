@@ -333,6 +333,10 @@
                   <label for="key-fanart">Fanart.tv Key (optional)</label>
                   <input id="key-fanart" type="password" autocomplete="off" placeholder="HD clearlogos & textless" />
                 </div>
+                <div class="field">
+                  <label for="key-admin">Worker Admin Passcode (if locked)</label>
+                  <input id="key-admin" type="password" autocomplete="off" placeholder="Only if REQUIRE_SIGNED_PUBLIC_URLS=true" />
+                </div>
               </div>
             </details>
 
@@ -472,15 +476,24 @@
 
         <div class="faq-grid">
           <details class="faq-card" open>
-            <summary>Why do I deploy my own Worker URL?</summary>
+            <summary>Why deploy my own Worker URL? (Do I need a credit card?)</summary>
             <p>
-              GitHub Pages only hosts this static configurator UI. All live artwork lookup, TMDB/TVDB/Kitsu chaining,
-              and Cloudflare Images composition run inside your own free Cloudflare Worker (<code
-                >npx cf deploy</code
-              >), keeping your provider API keys inside Cloudflare secrets without third-party servers.
+              GitHub Pages hosts only this static Bring-Your-Own-Worker (BYOW) UI. Live image compositing runs on your
+              own Cloudflare Worker (<code>npx cf deploy</code>). Default deploy uses <strong>Workers Free + Images Free +
+              Edge Cache</strong> — <strong>no credit card needed</strong> and Cloudflare hard-stops at Free limits (error
+              <code>9422</code> at 5,000 transforms/mo, zero billing risk). R2 is optional (<code>npx cf deploy -m r2</code>).
             </p>
           </details>
           <details class="faq-card" open>
+            <summary>How do I block strangers from using my Worker quota?</summary>
+            <p>
+              Once deployed and you generate your sealed <code>/up1.&lt;token&gt;</code> URL, set
+              <code>REQUIRE_SIGNED_PUBLIC_URLS="true"</code> in your Worker settings. Strangers get rejected with HTTP
+              <code>403</code> on unsigned artwork calls, setup sealing, and server-key searches (0 quota burned), while
+              community users deploy their own Worker in 4 commands.
+            </p>
+          </details>
+          <details class="faq-card">
             <summary>Which URL goes into UnifiedMeta? (Global One-URL)</summary>
             <p>
               Use the <strong>UnifiedMeta Global URL</strong> above. One single template handles movies, series, anime
@@ -493,15 +506,16 @@
             <p>
               UnifiedPoster eliminates Season 1 pollution on seasonal anime (e.g. <em>Bleach: TYBW</em> vs 2004), chains
               Kitsu/AniList/TVDB/TMDB dynamically for old or niche anime without hardcoded bloat, prevents double-logo
-              overlap using community-voted textless confidence and fallback locking, and runs inside a 5-service Free
-              Cloudflare budget (10k req/day, 3k transforms/mo, 2 GB R2).
+              overlap using community-voted textless confidence and fallback locking, and runs inside a shared Cloudflare
+              Free ecosystem budget without external servers.
             </p>
           </details>
           <details class="faq-card">
             <summary>Does it delay newly released titles or catalogs?</summary>
             <p>
               No. Metadata delivery stays completely decoupled in UnifiedMeta, and upcoming or brand-new releases use
-              short 60s–1h edge revalidation with stale-while-revalidate and async background persistence.
+              short 60s–1h edge revalidation with stale-while-revalidate. If you ever want to tear down everything,
+              deleting the Worker stops all Workers and Images usage immediately.
             </p>
           </details>
         </div>
@@ -551,7 +565,7 @@
                 <a href="https://iambiraj.vercel.app" target="_blank" rel="noopener noreferrer">Biraj Sarkar</a>
                 (<a href="https://github.com/Biraj2004" target="_blank" rel="noopener noreferrer">@Biraj2004</a>) ·
                 <a
-                  href="https://github.com/Biraj2004/Unified-Poster-Addon/blob/main/LICENSE"
+                  href="https://github.com/Biraj2004/Unified-Poster--Addon/blob/main/LICENSE"
                   target="_blank"
                   rel="noopener noreferrer"
                   >GNU AGPL-3.0-or-later</a
