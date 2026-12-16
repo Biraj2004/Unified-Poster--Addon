@@ -143,10 +143,11 @@ export function scoreArtworkCandidate(
   // 4. Aspect ratio compatibility.
   score += aspectCompatibilityScore(candidate, profile.shape);
 
-  // 5. Community vote confidence (TMDB null-language uploads with voteCount=0 are often titled) & resolution tie-breaker.
+  // 5. Community vote confidence (penalize unvoted TMDB null-language uploads that are often titled
+  // without artificially inflating TMDB above TVDB/Fanart when psa=tvdb or psa=fanart is chosen).
   let voteConfidenceBonus = 0;
   if (candidate.source === "tmdb" && candidate.isTextless && candidate.voteCount !== undefined) {
-    voteConfidenceBonus = candidate.voteCount >= 2 ? 60 : candidate.voteCount === 1 ? 25 : 0;
+    voteConfidenceBonus = candidate.voteCount >= 2 ? 10 : candidate.voteCount === 1 ? 0 : -45;
   }
   const hasVerifiedVotes = candidate.voteCount === undefined || candidate.voteCount > 0;
   const votePart = hasVerifiedVotes ? Math.min(25, (candidate.voteAverage ?? 0) * 2.5) : 0;

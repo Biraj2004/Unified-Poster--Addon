@@ -372,5 +372,36 @@ describe("Stage 3 provider adapters, artwork ranking, and fallback", () => {
     expect(out.providerStatuses.tmdb).toBe("ok");
     expect(out.selected?.url).toContain("bebop-clean.jpg");
     expect(out.logos.length).toBeGreaterThan(0);
+
+    const tvdbVsTmdb = rankArtworkCandidates(
+      [
+        {
+          source: "tmdb",
+          kind: "poster",
+          url: "https://image.tmdb.org/t/p/w780/tmdb-voted.jpg",
+          language: null,
+          isTextless: true,
+          voteCount: 25,
+          voteAverage: 6.5,
+          width: 1000,
+          height: 1500,
+          titleIdentityVerified: true,
+        },
+        {
+          source: "tvdb",
+          kind: "poster",
+          url: "https://artworks.thetvdb.com/banners/posters/76885-clean.jpg",
+          language: null,
+          isTextless: true,
+          width: 680,
+          height: 1000,
+          providerScore: 100000,
+          titleIdentityVerified: true,
+        },
+      ],
+      bebop,
+      { ...DEFAULT_RENDER_PROFILE, animePosterSource: "tvdb" },
+    );
+    expect(tvdbVsTmdb.primary?.source).toBe("tvdb");
   });
 });
