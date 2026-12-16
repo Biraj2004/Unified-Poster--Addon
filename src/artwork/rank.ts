@@ -87,11 +87,11 @@ function languageAndTextScore(
     profile.shape === "poster" &&
     (profile.useOriginalArt || profile.logoPriority.includes("art"));
   if (keepTitledPortrait) {
-    if (origLang && candLang === origLang) return 90;
-    if (candidate.isTextless || candLang === null) return 75;
-    if (candLang === profile.outputLanguage) return 60;
-    if (candLang === "en") return 50;
-    return 20;
+    if (origLang && candLang === origLang) return 110;
+    if (candLang === profile.outputLanguage) return 90;
+    if (candLang === "en") return 80;
+    if (candLang !== null && candidate.isTextless !== true) return 60;
+    return 25;
   }
 
   // When textless is preferred for external logo compositing:
@@ -143,11 +143,16 @@ export function scoreArtworkCandidate(
   // 4. Aspect ratio compatibility.
   score += aspectCompatibilityScore(candidate, profile.shape);
 
-  // 5. Community vote confidence (penalize unvoted TMDB null-language uploads that are often titled
-  // without artificially inflating TMDB above TVDB/Fanart when psa=tvdb or psa=fanart is chosen).
+  // 5. Community vote confidence: penalize unvoted or poorly rated TMDB "No Language" uploads
+  // (frequently mis-tagged theatrical/IMAX promos) while boosting strongly voted art.
   let voteConfidenceBonus = 0;
   if (candidate.source === "tmdb" && candidate.isTextless && candidate.voteCount !== undefined) {
-    voteConfidenceBonus = candidate.voteCount >= 2 ? 10 : candidate.voteCount === 1 ? 0 : -45;
+    const avg = candidate.voteAverage ?? 0;
+    if (candidate.voteCount === 0) voteConfidenceBonus = -65;
+    else if (candidate.voteCount < 3 || avg < 3.5) voteConfidenceBonus = -55;
+    else if (candidate.voteCount >= 4 && avg >= 4.5) voteConfidenceBonus = 15;
+  } else if (candidate.voteCount !== undefined && candidate.voteCount >= 5 && (candidate.voteAverage ?? 0) >= 6.0) {
+    voteConfidenceBonus = candidate.voteCount >= 10 && (candidate.voteAverage ?? 0) >= 7.0 ? 22 : 15;
   }
   const hasVerifiedVotes = candidate.voteCount === undefined || candidate.voteCount > 0;
   const votePart = hasVerifiedVotes ? Math.min(25, (candidate.voteAverage ?? 0) * 2.5) : 0;

@@ -385,8 +385,40 @@ export async function handleArtworkRequest(
         ? `S${identity.seasonNumber ?? 1}${identity.courNumber && identity.courNumber > 1 ? `P${identity.courNumber}` : ""}`
         : undefined;
 
+    const swapToTitledFallback = async (reasonOverride: string) => {
+      const titledAlt =
+        profile.shape === "poster" && art.selected?.isTextless === true
+          ? art.candidates.find((c) => c.isTextless === false && c.url !== art.selected?.url)
+          : undefined;
+      if (!titledAlt) return undefined;
+      const altUrl = validateExternalHttpsUrl(titledAlt.url);
+      if (!altUrl) return undefined;
+      const altFetched = await fetchBoundedRaster(deps.fetchFn, altUrl, {
+        timeoutMs: 2200,
+        signal: deadlineSignal,
+      });
+      if (!altFetched.ok) return undefined;
+      const altCheck = await validateRenderedImage(altFetched.bytes, altFetched.contentType);
+      if (!altCheck.valid) return undefined;
+      return {
+        ok: true as const,
+        bytes: altFetched.bytes,
+        contentType: altFetched.contentType,
+        digest: altCheck.digest ?? "0",
+        sourceUrl: titledAlt.url,
+        artSource: titledAlt.source,
+        logoAction: "keep_original_artwork" as const,
+        logoReason: reasonOverride,
+        ratingLabel,
+        transforms: 0,
+        usedImagesBinding: false,
+      };
+    };
+
     const images = deps.env.IMAGES as ImagesBinding | undefined;
     if (!images || typeof images.input !== "function") {
+      const titledRes = await swapToTitledFallback("no_images_binding_titled_fallback");
+      if (titledRes) return titledRes;
       const check = await validateRenderedImage(baseFetched.bytes, baseFetched.contentType);
       if (!check.valid) {
         return { ok: false as const, permanent: true, reason: check.reason ?? "invalid_image" };
@@ -404,6 +436,13 @@ export async function handleArtworkRequest(
         transforms: 0,
         usedImagesBinding: false,
       };
+    }
+
+    if (art.selected.isTextless === true && (!logoBytes || admission.simplifyOverlays)) {
+      const titledRes = await swapToTitledFallback(
+        !logoBytes ? "logo_unavailable_titled_fallback" : "quota_simplified_titled_fallback",
+      );
+      if (titledRes) return titledRes;
     }
 
     try {
@@ -432,6 +471,8 @@ export async function handleArtworkRequest(
         usedImagesBinding: true,
       };
     } catch {
+      const titledRes = await swapToTitledFallback("images_render_failed_titled_fallback");
+      if (titledRes) return titledRes;
       isolateResourceTracker.markDegraded(true);
       return { ok: false as const, permanent: false, reason: "images_render_failed" };
     }

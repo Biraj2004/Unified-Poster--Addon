@@ -7,7 +7,9 @@ import { resolveBaseIdentity } from "../../src/identity/resolve.ts";
 import { resolveLogoSelection } from "../../src/logos/resolve.ts";
 import { __resetAniListCooldownForTest } from "../../src/providers/anilist.ts";
 import { discoverTmdbAnimeMatch } from "../../src/providers/anime-bridge.ts";
+import { handleArtworkRequest } from "../../src/routes/artwork.ts";
 import { __resetTvdbTokenCacheForTest } from "../../src/providers/tvdb.ts";
+import { createSolidRgbaPng } from "../../src/render/png-fixture.ts";
 import { redactUrlSecrets, validateExternalHttpsUrl } from "../../src/shared/http.ts";
 
 describe("Stage 3 provider adapters, artwork ranking, and fallback", () => {
@@ -474,5 +476,171 @@ describe("Stage 3 provider adapters, artwork ranking, and fallback", () => {
     );
     expect(queriesSeen).toEqual(["Demon Slayer Mugen Train Localized", "劇場版「鬼滅の刃」無限列車編"]);
     expect(bridgeOrigMatch?.tmdbId).toBe(635302);
+  });
+
+  it("rejects low-voted mis-tagged TMDB null promo posters (Infinity Castle) and prevents blank uoa/uncomposited Conan posters", () => {
+    const ic = resolveBaseIdentity({ id: "tmdb:1311031", type: "movie" })!;
+    const icRanked = rankArtworkCandidates(
+      [
+        {
+          source: "tmdb",
+          kind: "poster",
+          url: "https://image.tmdb.org/t/p/w780/vJpkOAjW84OZO4CGYKGmHKjVosc.jpg",
+          language: null,
+          isTextless: true,
+          voteCount: 2,
+          voteAverage: 3.334,
+          width: 2000,
+          height: 3000,
+          titleIdentityVerified: true,
+        },
+        {
+          source: "tmdb",
+          kind: "poster",
+          url: "https://image.tmdb.org/t/p/w780/fWVSwgjpT2D78VUh6X8UBd2rorW.jpg",
+          language: "en",
+          isTextless: false,
+          voteCount: 11,
+          voteAverage: 9.106,
+          width: 2000,
+          height: 3000,
+          titleIdentityVerified: true,
+        },
+      ],
+      ic,
+      DEFAULT_RENDER_PROFILE,
+    );
+    expect(icRanked.primary?.url).toContain("fWVSwgjpT2D78VUh6X8UBd2rorW.jpg");
+
+    const fmaB = resolveBaseIdentity({ id: "tmdb:31911", type: "series" })!;
+    const fmaRanked = rankArtworkCandidates(
+      [
+        {
+          source: "tmdb",
+          kind: "poster",
+          url: "https://image.tmdb.org/t/p/w780/iAld03IP69UEpqQbVWoRBvjqkqX.jpg",
+          language: null,
+          isTextless: true,
+          voteCount: 6,
+          voteAverage: 6.722,
+          width: 2000,
+          height: 2817,
+          titleIdentityVerified: true,
+        },
+        {
+          source: "tmdb",
+          kind: "poster",
+          url: "https://image.tmdb.org/t/p/w780/5ZFUEOULaVml7pQuXxhpR2SmVUw.jpg",
+          language: "en",
+          isTextless: false,
+          voteCount: 21,
+          voteAverage: 5.024,
+          width: 1000,
+          height: 1500,
+          titleIdentityVerified: true,
+        },
+      ],
+      fmaB,
+      DEFAULT_RENDER_PROFILE,
+    );
+    expect(fmaRanked.primary?.url).toContain("iAld03IP69UEpqQbVWoRBvjqkqX.jpg");
+
+    const conan = resolveBaseIdentity({ id: "tvdb:72454", type: "series", originalLanguage: "ja" })!;
+    const uoaRanked = rankArtworkCandidates(
+      [
+        {
+          source: "tvdb",
+          kind: "poster",
+          url: "https://artworks.thetvdb.com/banners/v4/series/72454/posters/6533bc928dbb9.jpg",
+          language: null,
+          isTextless: true,
+          providerScore: 100001,
+          titleIdentityVerified: true,
+        },
+        {
+          source: "tvdb",
+          kind: "poster",
+          url: "https://artworks.thetvdb.com/banners/v4/series/72454/posters/5da4995cd30fd.jpg",
+          language: "ja",
+          isTextless: false,
+          providerScore: 100002,
+          titleIdentityVerified: true,
+        },
+      ],
+      conan,
+      { ...DEFAULT_RENDER_PROFILE, useOriginalArt: true },
+    );
+    expect(uoaRanked.primary?.url).toContain("5da4995cd30fd.jpg");
+  });
+
+  it("recovers via parallel TVDB remoteid when TMDB /find times out and swaps to titled fallback when IMAGES is absent", async () => {
+    __resetTvdbTokenCacheForTest();
+    const tinyPng = createSolidRgbaPng(16, 24, () => [20, 30, 40, 255]);
+    const mockFetch = async (url: URL) => {
+      if (url.hostname === "api.themoviedb.org") {
+        throw new DOMException("Timed out", "TimeoutError");
+      }
+      if (url.hostname === "api4.thetvdb.com" && url.pathname === "/v4/login") {
+        return Response.json({ data: { token: "tvdb-jwt" } });
+      }
+      if (url.hostname === "api4.thetvdb.com" && url.pathname === "/v4/search/remoteid/tt9990001") {
+        return Response.json({ data: [{ series: { id: 72454 } }] });
+      }
+      if (url.hostname === "api4.thetvdb.com" && url.pathname === "/v4/series/72454/extended") {
+        return Response.json({
+          data: {
+            name: "Detective Conan",
+            originalLanguage: "jpn",
+            year: "1996",
+            artworks: [
+              {
+                image: "https://artworks.thetvdb.com/banners/posters/clean-no-text.jpg",
+                type: 2,
+                language: null,
+                includesText: false,
+                width: 680,
+                height: 1000,
+                score: 100001,
+              },
+              {
+                image: "https://artworks.thetvdb.com/banners/posters/conan-titled-ja.jpg",
+                type: 2,
+                language: "jpn",
+                includesText: true,
+                width: 680,
+                height: 1000,
+                score: 100002,
+              },
+              {
+                image: "https://artworks.thetvdb.com/banners/logos/conan-en.png",
+                type: 23,
+                language: "eng",
+                width: 800,
+                height: 310,
+                score: 5,
+              },
+            ],
+          },
+        });
+      }
+      if (url.hostname === "artworks.thetvdb.com") {
+        return new Response(tinyPng, { status: 200, headers: { "content-type": "image/png" } });
+      }
+      return new Response("Not Found", { status: 404 });
+    };
+
+    const res = await handleArtworkRequest(
+      new Request("https://poster.example.com/poster?id=tt9990001&type=series&shape=poster"),
+      new URL("https://poster.example.com/poster?id=tt9990001&type=series&shape=poster"),
+      {
+        env: {},
+        fetchFn: mockFetch,
+        credentials: { tmdbApiKey: "t-key", tvdbApiKey: "v-key" },
+      },
+    );
+    expect(res.status).toBe(200);
+    // Without IMAGES binding to overlay conan-en.png onto clean-no-text.jpg, route must serve conan-titled-ja.jpg.
+    expect(res.headers.get("x-unifiedposter-logo-action")).toBe("keep_original_artwork");
+    expect(res.headers.get("x-unifiedposter-logo-reason")).toBe("no_images_binding_titled_fallback");
   });
 });

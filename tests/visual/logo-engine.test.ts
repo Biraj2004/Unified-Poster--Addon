@@ -239,5 +239,37 @@ describe("Stage 4 logo engine, optical bounds, and collision-safe layout", () =>
     // Standalone logo must never flatten to JPEG.
     expect(res.headers.get("content-type")).toBe("image/png");
     expect(res.headers.get("x-unifiedposter-logo-lang")).toBe("en");
+
+    // Voted square/crest anime movie logos (e.g. Infinity Castle 1.09 aspect) beat unvoted horizontal logos.
+    const ic = resolveBaseIdentity({ id: "tmdb:1311031", type: "movie", originalLanguage: "ja" })!;
+    const crestRanked = rankLogoCandidates(
+      [
+        {
+          source: "tmdb",
+          kind: "logo",
+          url: "https://image.tmdb.org/t/p/w500/unvoted-wide.png",
+          language: "en",
+          width: 454,
+          height: 367,
+          voteCount: 0,
+          voteAverage: 0,
+          titleIdentityVerified: true,
+        },
+        {
+          source: "tmdb",
+          kind: "logo",
+          url: "https://image.tmdb.org/t/p/w500/voted-crest.png",
+          language: "en",
+          width: 696,
+          height: 637,
+          voteCount: 2,
+          voteAverage: 3.334,
+          titleIdentityVerified: true,
+        },
+      ],
+      ic,
+      DEFAULT_RENDER_PROFILE,
+    );
+    expect(crestRanked.selected?.url).toContain("voted-crest.png");
   });
 });

@@ -159,6 +159,8 @@ export const BUILT_IN_ANIME_CROSSWALK_RECORDS: readonly AnimeCrosswalkRecord[] =
   { kitsuId: 42765, imdbId: "tt12343534", tmdbId: 95479, tmdbSide: "tv", tvdbSeason: 1, contentKind: "anime_series", releaseYear: 2020, source: "builtin-crosswalk" },
   { kitsuId: 100, imdbId: "tt0421357", tmdbId: 37863, tmdbSide: "tv", tvdbSeason: 1, contentKind: "anime_series", releaseYear: 2003, source: "builtin-crosswalk" },
   { kitsuId: 3936, imdbId: "tt1355642", tmdbId: 31911, tmdbSide: "tv", tvdbSeason: 1, contentKind: "anime_series", releaseYear: 2009, source: "builtin-crosswalk" },
+  { kitsuId: 210, imdbId: "tt0131179", tmdbId: 30983, tmdbSide: "tv", tvdbId: 72454, tvdbSeason: 1, contentKind: "anime_series", releaseYear: 1996, source: "builtin-crosswalk" },
+  { imdbId: "tt32820897", tmdbId: 1311031, tmdbSide: "movie", tvdbId: 357928, contentKind: "anime_movie", releaseYear: 2025, source: "builtin-crosswalk" },
 ];
 
 export const DEFAULT_ANIME_CROSSWALK = new AnimeCrosswalkIndex(BUILT_IN_ANIME_CROSSWALK_RECORDS);

@@ -7,7 +7,7 @@ import { discoverTmdbAnimeMatch } from "../providers/anime-bridge.ts";
 import { fetchFanartArtwork } from "../providers/fanart.ts";
 import { fetchKitsuArtwork } from "../providers/kitsu.ts";
 import { fetchTmdbArtwork, findTmdbByImdb, findTmdbByTvdb } from "../providers/tmdb.ts";
-import { fetchTvdbArtwork } from "../providers/tvdb.ts";
+import { fetchTvdbArtwork, findTvdbByImdb } from "../providers/tvdb.ts";
 import { resolveLogoSelection } from "../logos/resolve.ts";
 import type { ArtworkCandidate, NormalizedProviderTitleData, ProviderStatus } from "../providers/types.ts";
 import { TRUSTED_ARTWORK_HOSTS, validateExternalHttpsUrl, type UpstreamFetch } from "../shared/http.ts";
@@ -79,23 +79,44 @@ export async function resolveArtworkForIdentity(
       ? identity.externalIds.tmdbMovieId
       : identity.externalIds.tmdbTvId;
 
-  const tvdbId =
+  let tvdbId =
     identity.contentType === "movie"
       ? identity.externalIds.tvdbMovieId
       : identity.externalIds.tvdbSeriesId;
 
-  // Bounded lookup: resolve IMDb -> TMDB or TVDB -> TMDB when TMDB ID is missing and TMDB key exists.
-  if (!tmdbId && identity.externalIds.imdbId && creds.tmdbApiKey) {
-    const found = await findTmdbByImdb(
-      fetchFn,
-      creds.tmdbApiKey,
-      identity.externalIds.imdbId,
-      identity.contentType,
-      options.signal,
-    );
-    providerStatuses.tmdb_find = found.status;
-    if (found.status === "ok" && found.data) {
-      tmdbId = found.data.tmdbId;
+  // Bounded parallel pre-lookup when external IDs are missing so IMDb routes never starve if TMDB stalls.
+  if (identity.externalIds.imdbId && (!tmdbId || !tvdbId)) {
+    const [foundTmdb, foundTvdb] = await Promise.all([
+      !tmdbId && creds.tmdbApiKey
+        ? findTmdbByImdb(
+            fetchFn,
+            creds.tmdbApiKey,
+            identity.externalIds.imdbId,
+            identity.contentType,
+            options.signal,
+          ).then((res) => {
+            providerStatuses.tmdb_find = res.status;
+            return res;
+          })
+        : Promise.resolve(undefined),
+      !tvdbId && creds.tvdbApiKey
+        ? findTvdbByImdb(
+            fetchFn,
+            creds.tvdbApiKey,
+            identity.externalIds.imdbId,
+            identity.contentType,
+            options.signal,
+          ).then((res) => {
+            providerStatuses.tvdb_find = res.status;
+            return res;
+          })
+        : Promise.resolve(undefined),
+    ]);
+    if (foundTmdb?.status === "ok" && foundTmdb.data) {
+      tmdbId = foundTmdb.data.tmdbId;
+    }
+    if (foundTvdb?.status === "ok" && foundTvdb.data) {
+      tvdbId = foundTvdb.data.tvdbId;
     }
   } else if (!tmdbId && !identity.externalIds.imdbId && tvdbId && creds.tmdbApiKey && identity.contentType === "series") {
     const foundTvdb = await findTmdbByTvdb(
@@ -112,14 +133,21 @@ export async function resolveArtworkForIdentity(
   }
 
   const validationIdentity: CanonicalContentIdentity =
-    tmdbId !== undefined
+    tmdbId !== undefined || tvdbId !== undefined
       ? {
           ...identity,
           externalIds: {
             ...identity.externalIds,
-            ...(identity.contentType === "movie"
-              ? { tmdbMovieId: identity.externalIds.tmdbMovieId ?? tmdbId }
-              : { tmdbTvId: identity.externalIds.tmdbTvId ?? tmdbId }),
+            ...(tmdbId !== undefined
+              ? identity.contentType === "movie"
+                ? { tmdbMovieId: identity.externalIds.tmdbMovieId ?? tmdbId }
+                : { tmdbTvId: identity.externalIds.tmdbTvId ?? tmdbId }
+              : {}),
+            ...(tvdbId !== undefined
+              ? identity.contentType === "movie"
+                ? { tvdbMovieId: identity.externalIds.tvdbMovieId ?? tvdbId }
+                : { tvdbSeriesId: identity.externalIds.tvdbSeriesId ?? tvdbId }
+              : {}),
           },
         }
       : identity;
@@ -385,7 +413,6 @@ export async function resolveArtworkForIdentity(
   // Never serve an unlabelled blank textless portrait poster when zero verified logos exist.
   if (
     profile.shape === "poster" &&
-    !profile.useOriginalArt &&
     selected?.isTextless === true &&
     resolveLogoSelection(logos, enrichedIdentity, profile, { selectedArtwork: selected }).action === "no_logo"
   ) {

@@ -223,6 +223,9 @@ function readNonSecretQueryParams() {
   params.set("lmhr", String(clampNumeric($("cfg-lmhr").value, 0.22, 0.08, 0.45)));
   params.set("lbr", String(clampNumeric($("cfg-lbr").value, 0.07, 0.02, 0.25)));
   params.set("bp", $("cfg-bp").value);
+  if ($("cfg-placeholder")?.checked) {
+    params.set("placeholder", "1");
+  }
   return params;
 }
 
@@ -620,7 +623,7 @@ async function generateTemplates() {
 
   if (!hasAnyKey) {
     $("tpl-unifiedmeta").value = `${workerOrigin}/poster?id={id}&tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&type={type}&shape={shape}&${queryPreset}`;
-    $("tpl-aiometadata").value = `${workerOrigin}/poster?tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&stremio_id={id}&type={type}&shape={shape}&placeholder=1&${queryPreset}`;
+    $("tpl-aiometadata").value = `${workerOrigin}/poster?tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&stremio_id={id}&type={type}&shape={shape}&${queryPreset}`;
     $("tpl-logo").value = `${workerOrigin}/logo?id={id}&tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&type={type}&${queryPreset}`;
     $("tpl-thumbnail").value = `${workerOrigin}/thumbnail?id={id}&tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&type={type}&season={season}&episode={episode}&${queryPreset}`;
     $("templates-box").hidden = false;

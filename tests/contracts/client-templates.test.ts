@@ -15,9 +15,15 @@ describe("Stage 8 client and integration contracts", () => {
     expect(templates.unifiedMetaTemplate).toContain("{shape}");
     expect(templates.unifiedMetaTemplate).not.toContain("placeholder=1");
     expect(templates.aiometadataTemplate).toContain("{stremio_id}".replace("stremio_id", "id"));
-    expect(templates.aiometadataTemplate).toContain("placeholder=1");
-    expect(templates.nuvioTemplate).toContain("placeholder=1");
+    expect(templates.aiometadataTemplate).not.toContain("placeholder=1");
+    expect(templates.nuvioTemplate).not.toContain("placeholder=1");
     expect(templates.standaloneLogoTemplate).toContain("/logo?");
+
+    const withPlaceholder = buildIntegrationTemplates("https://artwork.example.com", {
+      includePlaceholder: true,
+    });
+    expect(withPlaceholder.aiometadataTemplate).toContain("placeholder=1");
+    expect(withPlaceholder.nuvioTemplate).toContain("placeholder=1");
     expect(templates.episodeThumbnailTemplate).toContain("/thumbnail?");
 
     const aio = formatAioMetadataSetupSnippet("https://artwork.example.com");

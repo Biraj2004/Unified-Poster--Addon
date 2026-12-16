@@ -170,6 +170,32 @@ export async function fetchBoundedJson<T>(
     timeoutMs?: number;
     maxBytes?: number;
     signal?: AbortSignal;
+    retries?: number;
+  } = {},
+): Promise<SafeJsonResult<T>> {
+  const maxRetries = options.method === "POST" ? 0 : Math.min(2, Math.max(0, options.retries ?? 0));
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const res = await fetchBoundedJsonOnce<T>(fetchFn, url, options);
+    if (res.ok) return res;
+    const transient = res.status === "timeout" || res.status === "upstream_error";
+    if (!transient || attempt >= maxRetries || options.signal?.aborted) {
+      return res;
+    }
+    await new Promise((r) => setTimeout(r, 40 * (attempt + 1)));
+  }
+  return { ok: false, status: "upstream_error" };
+}
+
+async function fetchBoundedJsonOnce<T>(
+  fetchFn: UpstreamFetch,
+  url: URL,
+  options: {
+    method?: "GET" | "POST";
+    headers?: Record<string, string>;
+    body?: string;
+    timeoutMs?: number;
+    maxBytes?: number;
+    signal?: AbortSignal;
   } = {},
 ): Promise<SafeJsonResult<T>> {
   const timeoutSignal = AbortSignal.timeout(options.timeoutMs ?? 2500);

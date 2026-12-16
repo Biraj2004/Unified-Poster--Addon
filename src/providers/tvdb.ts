@@ -143,6 +143,43 @@ function classifyTvdbArtworkType(
   return undefined;
 }
 
+export async function findTvdbByImdb(
+  fetchFn: UpstreamFetch,
+  apiKey: string | undefined,
+  imdbId: string,
+  expectedType: "movie" | "series",
+  signal?: AbortSignal,
+): Promise<ProviderResult<{ readonly tvdbId: number; readonly mediaType: "movie" | "series" }>> {
+  if (!apiKey) return { status: "skipped" };
+  const auth = await getTvdbToken(fetchFn, apiKey, signal);
+  if (!auth) return { status: "auth_error" };
+
+  const res = await fetchBoundedJson<{
+    data?: ReadonlyArray<{
+      readonly series?: { readonly id?: number | string };
+      readonly movie?: { readonly id?: number | string };
+    }>;
+  }>(fetchFn, new URL(`${TVDB_API_BASE}/search/remoteid/${encodeURIComponent(imdbId)}`), {
+    headers: { authorization: `Bearer ${auth.token}` },
+    timeoutMs: 2000,
+    retries: 1,
+    signal,
+  });
+  if (!res.ok) {
+    if (res.status === "auth_error") tokenCacheByKeyDigest.delete(auth.keyDigest);
+    return { status: res.status, retryAfterSec: res.retryAfterSec };
+  }
+  const hitRow = res.data.data?.find((item) =>
+    expectedType === "movie" ? item.movie?.id : item.series?.id,
+  );
+  const rawId = expectedType === "movie" ? hitRow?.movie?.id : hitRow?.series?.id;
+  const tvdbId = rawId !== undefined ? Number(rawId) : NaN;
+  if (!Number.isSafeInteger(tvdbId) || tvdbId <= 0) {
+    return { status: "not_found" };
+  }
+  return { status: "ok", data: { tvdbId, mediaType: expectedType } };
+}
+
 export async function fetchTvdbArtwork(
   fetchFn: UpstreamFetch,
   apiKey: string | undefined,

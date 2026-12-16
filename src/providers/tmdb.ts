@@ -85,7 +85,7 @@ export async function findTmdbByImdb(
   const res = await fetchBoundedJson<{
     movie_results?: Array<{ id?: number }>;
     tv_results?: Array<{ id?: number }>;
-  }>(fetchFn, url, { timeoutMs: 2200, signal });
+  }>(fetchFn, url, { timeoutMs: 2000, retries: 1, signal });
 
   if (!res.ok) {
     return { status: res.status, retryAfterSec: res.retryAfterSec };
@@ -114,7 +114,7 @@ export async function findTmdbByTvdb(
 
   const res = await fetchBoundedJson<{
     tv_results?: Array<{ id?: number }>;
-  }>(fetchFn, url, { timeoutMs: 2200, signal });
+  }>(fetchFn, url, { timeoutMs: 2000, retries: 1, signal });
 
   if (!res.ok) {
     return { status: res.status, retryAfterSec: res.retryAfterSec };
@@ -146,7 +146,8 @@ export async function fetchTmdbArtwork(
   url.searchParams.set("append_to_response", "images,external_ids");
 
   const res = await fetchBoundedJson<TmdbDetailsResponse>(fetchFn, url, {
-    timeoutMs: 2600,
+    timeoutMs: 2200,
+    retries: 1,
     signal: options.signal,
   });
   if (!res.ok) {
