@@ -126,6 +126,84 @@ export async function findTmdbByTvdb(
   return { status: "ok", data: { tmdbId: hit, mediaType: "series" } };
 }
 
+/**
+ * Maps an absolute episode number to a TMDB `(seasonNumber, episodeNumber)` pair
+ * when a multi-season series is queried without an explicit season (e.g. `kitsu:<id>:<ep>`).
+ */
+export function resolveTmdbEpisodeCoordinates(
+  seasons: TmdbDetailsResponse["seasons"],
+  explicitSeason: number | undefined,
+  episodeNumber: number,
+  allowSeason1Fallback: boolean,
+): { readonly seasonNumber: number; readonly episodeNumber: number } | undefined {
+  if (explicitSeason !== undefined) {
+    return { seasonNumber: explicitSeason, episodeNumber };
+  }
+  if (!allowSeason1Fallback) return undefined;
+
+  if (Array.isArray(seasons)) {
+    const regularSeasons = seasons
+      .filter(
+        (s): s is { readonly season_number: number; readonly episode_count: number } =>
+          typeof s.season_number === "number" &&
+          s.season_number >= 1 &&
+          typeof s.episode_count === "number" &&
+          s.episode_count > 0,
+      )
+      .sort((a, b) => a.season_number - b.season_number);
+
+    if (regularSeasons.length > 1 && (regularSeasons[0]?.episode_count ?? 0) < episodeNumber) {
+      let remaining = episodeNumber;
+      for (const s of regularSeasons) {
+        if (remaining <= s.episode_count) {
+          return { seasonNumber: s.season_number, episodeNumber: remaining };
+        }
+        remaining -= s.episode_count;
+      }
+    }
+  }
+
+  return { seasonNumber: 1, episodeNumber };
+}
+
+export async function fetchTmdbEpisodeStills(
+  fetchFn: UpstreamFetch,
+  apiKey: string,
+  tmdbId: number,
+  seasonNumber: number,
+  episodeNumber: number,
+  signal?: AbortSignal,
+): Promise<ArtworkCandidate[]> {
+  const epUrl = new URL(
+    `${TMDB_API_BASE}/tv/${tmdbId}/season/${seasonNumber}/episode/${episodeNumber}/images`,
+  );
+  epUrl.searchParams.set("api_key", apiKey);
+  const epRes = await fetchBoundedJson<{ stills?: readonly TmdbImageRow[] }>(fetchFn, epUrl, {
+    timeoutMs: 2000,
+    signal,
+  });
+  if (!epRes.ok || !Array.isArray(epRes.data.stills)) return [];
+
+  const out: ArtworkCandidate[] = [];
+  for (const still of epRes.data.stills) {
+    if (!still.file_path || !still.file_path.startsWith("/")) continue;
+    out.push({
+      source: "tmdb",
+      kind: "thumbnail",
+      url: `${TMDB_IMAGE_BASE}/w780${still.file_path}`,
+      isTextless: true,
+      isSeasonSpecific: true,
+      seasonNumber,
+      width: still.width,
+      height: still.height,
+      voteAverage: still.vote_average,
+      voteCount: still.vote_count,
+      titleIdentityVerified: true,
+    });
+  }
+  return out;
+}
+
 export async function fetchTmdbArtwork(
   fetchFn: UpstreamFetch,
   apiKey: string | undefined,
@@ -134,6 +212,7 @@ export async function fetchTmdbArtwork(
   options: {
     seasonNumber?: number;
     episodeNumber?: number;
+    allowSeason1EpisodeFallback?: boolean;
     expectedReleaseYear?: number;
     expectedReleaseDate?: string;
     signal?: AbortSignal;
@@ -198,35 +277,25 @@ export async function fetchTmdbArtwork(
         ...mapTmdbRows(seasonRes.data.posters, "poster", "w780", effectiveSeason),
       );
     }
+  }
 
-    if (options.episodeNumber !== undefined) {
-      const epUrl = new URL(
-        `${TMDB_API_BASE}/tv/${tmdbId}/season/${effectiveSeason}/episode/${options.episodeNumber}/images`,
-      );
-      epUrl.searchParams.set("api_key", apiKey);
-      const epRes = await fetchBoundedJson<{ stills?: readonly TmdbImageRow[] }>(
+  if (mediaType === "series" && options.episodeNumber !== undefined) {
+    const epCoords = resolveTmdbEpisodeCoordinates(
+      d.seasons,
+      effectiveSeason,
+      options.episodeNumber,
+      Boolean(options.allowSeason1EpisodeFallback),
+    );
+    if (epCoords) {
+      const stills = await fetchTmdbEpisodeStills(
         fetchFn,
-        epUrl,
-        { timeoutMs: 2000, signal: options.signal },
+        apiKey,
+        tmdbId,
+        epCoords.seasonNumber,
+        epCoords.episodeNumber,
+        options.signal,
       );
-      if (epRes.ok && epRes.data.stills) {
-        for (const still of epRes.data.stills) {
-          if (!still.file_path || !still.file_path.startsWith("/")) continue;
-          artworks.push({
-            source: "tmdb",
-            kind: "thumbnail",
-            url: `${TMDB_IMAGE_BASE}/w780${still.file_path}`,
-            isTextless: true,
-            isSeasonSpecific: true,
-            seasonNumber: effectiveSeason,
-            width: still.width,
-            height: still.height,
-            voteAverage: still.vote_average,
-            voteCount: still.vote_count,
-            titleIdentityVerified: true,
-          });
-        }
-      }
+      artworks.push(...stills);
     }
   }
 
@@ -248,6 +317,7 @@ export async function fetchTmdbArtwork(
       tmdbId,
       tvdbId: d.external_ids?.tvdb_id ?? undefined,
       ...(effectiveSeason !== undefined ? { tmdbSeason: effectiveSeason } : {}),
+      ...(Array.isArray(d.seasons) ? { tmdbSeasons: d.seasons } : {}),
       artworks,
       ...(typeof d.vote_average === "number" && d.vote_average > 0
         ? { rating: { source: "tmdb", value: d.vote_average * 10 } }

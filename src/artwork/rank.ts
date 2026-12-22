@@ -117,6 +117,9 @@ export function scoreArtworkCandidate(
   let score = 0;
 
   // 1. Season/cour specificity: exact season artwork strictly outranks generic parent art.
+  if (profile.shape === "thumbnail" && candidate.kind === "thumbnail") {
+    score += 1000;
+  }
   if (animeScope?.requiresSeasonArtwork || (identity.seasonNumber !== undefined && identity.seasonNumber > 1)) {
     const targetSeason =
       candidate.source === "tmdb"

@@ -10,7 +10,7 @@ import { enrichIdentityWithCrosswalk } from "../identity/anime.ts";
 import { DEFAULT_ANIME_CROSSWALK, type AnimeCrosswalkIndex } from "../identity/mappings.ts";
 import { resolveBaseIdentity } from "../identity/resolve.ts";
 import { renderWithCloudflareImages } from "../render/images.ts";
-import { createSolidRgbaPng } from "../render/png-fixture.ts";
+import { createNeutralSlatePng, createSolidRgbaPng } from "../render/png-fixture.ts";
 import { getPresetDimensions } from "../render/presets.ts";
 import { validateRenderedImage } from "../render/validate.ts";
 import { isolateResourceTracker } from "../resources/accounting.ts";
@@ -95,6 +95,12 @@ export async function handleThumbnailRequest(
   const visibility = isTenantScoped ? "private" : "public";
   const isHead = request.method === "HEAD";
   const epRatingRaw = url.searchParams.get("ep_rating");
+  const wantBackdropFallback =
+    url.searchParams.get("backdrop_fallback") === "1" ||
+    url.searchParams.get("backdrop_fallback") === "true" ||
+    url.searchParams.get("fb_backdrop") === "1";
+  const wantPlaceholder =
+    url.searchParams.get("placeholder") === "1" || url.searchParams.get("placeholder") === "true";
 
   let rawStill = resolveSafeEpisodeStillUrl(url.searchParams.get("still") ?? url.searchParams.get("fb"));
   if (!rawStill && deps.credentials) {
@@ -105,8 +111,17 @@ export async function handleThumbnailRequest(
       deps.credentials,
       { signal: AbortSignal.timeout(2_500) },
     );
-    const stillCand = stillArt.candidates.find((c) => c.kind === "thumbnail");
-    if (stillCand) rawStill = stillCand.url;
+    const stillCand = stillArt.candidates.find(
+      (c) => c.kind === "thumbnail" && resolveSafeEpisodeStillUrl(c.url),
+    );
+    if (stillCand) {
+      rawStill = stillCand.url;
+    } else if (wantBackdropFallback) {
+      const bgCand = stillArt.candidates.find(
+        (c) => (c.kind === "backdrop" || c.kind === "landscape") && resolveSafeEpisodeStillUrl(c.url),
+      );
+      if (bgCand) rawStill = bgCand.url;
+    }
   }
 
   const plan = buildEpisodeThumbnailPlan({
@@ -125,6 +140,20 @@ export async function handleThumbnailRequest(
     });
     if (fb.type === "redirect" && fb.location) {
       return new Response(null, { status: 302, headers: { location: fb.location, "cache-control": fb.cacheControl } });
+    }
+    if (wantPlaceholder) {
+      const bytes = createNeutralSlatePng(160, 90);
+      return new Response(isHead ? null : bytes, {
+        status: 200,
+        headers: {
+          "content-type": "image/png",
+          "cache-control": "public, max-age=300",
+          "access-control-allow-origin": "*",
+          "x-content-type-options": "nosniff",
+          "x-unifiedposter-cache": "PLACEHOLDER",
+          "x-unifiedposter-fallback": "thumbnail_still_unavailable",
+        },
+      });
     }
     return new Response(JSON.stringify({ ok: false, error: fb.reason }), {
       status: fb.status,

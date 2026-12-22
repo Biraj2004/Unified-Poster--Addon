@@ -50,7 +50,8 @@
 | `poster_source_anime` | `psa` | `tvdb` | `tvdb`, `tmdb`, `fanart`, `native` | Anime poster source preference when season identity is verified. |
 | `anime_provider_art` | `apa` | `tvdb` | `tvdb`, `tmdb`, `fanart`, `native` | Anime backdrop/logo provider preference. |
 | `use_original_art` | `uoa` | `0` (`false`) | `1`/`true`, `0`/`false` | Default `0` picks verified community-voted textless art + transparent title logo overlay (with automatic swap to titled art if textless/logo fails). Set `1` to keep official titled original-language portrait posters strictly above blank textless uploads without logo overlay. |
-| `placeholder` | — | `0` (`false`) | `1`/`true`, `0`/`false` | Omit (`0`) for UnifiedMeta/AIOMetadata so HTTP `404` triggers their native/backup poster failover; set `1` on standalone direct URLs to return a compact dark-slate PNG when zero upstream artwork exists anywhere (`5 min` TTL, `0` Images transforms). |
+| `placeholder` | — | `0` (`false`) | `1`/`true`, `0`/`false` | Omit (`0`) for UnifiedMeta/AIOMetadata so HTTP `404` triggers their native/backup poster/thumbnail failover; set `1` on standalone direct URLs to return a compact dark-slate PNG when zero upstream artwork exists anywhere (`5 min` TTL, `0` Images transforms). |
+| `backdrop_fallback` | `fb_backdrop` | `0` (`false`) | `1`/`true`, `0`/`false` | `/thumbnail` only: opt in to use a verified series backdrop/banner crop when an episode still is missing everywhere; defaults to `0` (`404 thumbnail_still_unavailable` unless `?placeholder=1` is set). |
 | `original_labels` | `ol` | `en` | ISO-639-1 (`en`, `bn`, `ja`, `hi`, ...) | Preferred localized output language. |
 | `mw` / `tw` | — | `lb:.99,tk:.01` / `tk:.8,rt:.2` | `<src>:<weight>,...` | Movie & TV weighted rating formulas (`src/enrichment/ratings.ts`). Included in cache key digest. |
 

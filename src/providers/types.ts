@@ -46,6 +46,10 @@ export interface NormalizedProviderTitleData {
   readonly anilistId?: number;
   readonly malId?: number;
   readonly hasPrequel?: boolean;
+  readonly tmdbSeasons?: ReadonlyArray<{
+    readonly season_number?: number;
+    readonly episode_count?: number;
+  }>;
   readonly artworks: readonly ArtworkCandidate[];
   readonly rating?: {
     readonly source: string;

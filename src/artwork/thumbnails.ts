@@ -9,8 +9,13 @@ import { validateExternalHttpsUrl } from "../shared/http.ts";
 
 const TMDB_STILL_PATH_RE = /^\/[A-Za-z0-9_-]+\.(?:jpe?g|png|webp)$/i;
 const PLACEHOLDER_EPISODE_THUMBNAIL =
-  /(?:^|\/)(?:missing[-_]?thumbnail|no[-_]?thumbnail|default[-_]?thumbnail|empty[-_]?thumbnail|placeholder[-_]?thumbnail|episode[-_]?placeholder)\.(?:png|jpe?g|webp|svg)$/i;
-const ALLOWED_STILL_HOSTS = new Set(["image.tmdb.org", "artworks.thetvdb.com", "media.kitsu.app"]);
+  /(?:^|\/)(?:missing(?:[-_]?thumbnail|[-_]?image)?|no[-_]?(?:thumbnail|image)|default[-_]?thumbnail|empty[-_]?thumbnail|placeholder[-_]?thumbnail|episode[-_]?placeholder)\.(?:png|jpe?g|webp|svg)$|\/missing\//i;
+const ALLOWED_STILL_HOSTS = new Set([
+  "image.tmdb.org",
+  "artworks.thetvdb.com",
+  "media.kitsu.app",
+  "media.kitsu.io",
+]);
 
 export interface EpisodeThumbnailPlan {
   readonly coordinates: EpisodeCoordinates;

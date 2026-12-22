@@ -114,3 +114,20 @@ export function createSolidRgbaPng(
   }
   return out;
 }
+
+/**
+ * Generates a neutral dark slate placeholder PNG with subtle centered emblem lines.
+ */
+export function createNeutralSlatePng(width: number, height: number): Uint8Array {
+  return createSolidRgbaPng(width, height, (x, y) => {
+    const border = x < 2 || x >= width - 2 || y < 2 || y >= height - 2;
+    if (border) return [38, 49, 64, 255];
+    const cx = Math.abs(x - width / 2);
+    const cy = Math.abs(y - height / 2);
+    if ((cy < 2 && cx < 16) || (cy >= 6 && cy < 8 && cx < 10)) {
+      return [68, 86, 108, 255];
+    }
+    const grad = Math.round((y / height) * 10);
+    return [17 + grad, 22 + grad, 30 + grad, 255];
+  });
+}

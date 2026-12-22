@@ -25,8 +25,9 @@
    - If a portrait request selects a textless image (`isTextless: true`) and either zero logos exist (`no_logo`), logo download fails, `env.IMAGES` is absent, quota is `>= 85%`, or `.draw()` composition throws, UnifiedPoster automatically promotes the best `isTextless === false` titled poster (`swapToTitledFallback`)—preventing unlabelled blank covers. Only when zero titled covers AND zero logos exist (e.g. a brand-new teaser) does it serve the clean logo-less cover.
 4. **Crest & Wide Logo Engine (`src/logos/`):**
    - Enforces title logos only (rejects studio/network/SVG badges), smooths aspect scoring for `1.0:1+` crest/emblem logos alongside horizontal wordmarks, weights community votes (`voteAverage * 4` + `+12` for voted logos), prevents double-texting on already-titled posters, and preserves alpha PNG/WebP on `/logo`.
-5. **Episode Stills Parity (`src/artwork/thumbnails.ts`, `src/routes/thumbnail.ts`):**
-   - Mirrors `UNI-Metadata-Sync` and `NuvioWebEnhanced`'s `PLACEHOLDER_EPISODE_THUMBNAIL` filter (`missing_thumbnail`, `no_thumbnail`, `placeholder_thumbnail`, etc.) before looking up `still` stills, allowing clean backfill from verified aligned TMDB episode stills.
+5. **Episode Stills Parity (`src/artwork/thumbnails.ts`, `src/artwork/resolve.ts`, `src/routes/thumbnail.ts`):**
+   - Mirrors `UNI-Metadata-Sync` and `NuvioWebEnhanced`'s `PLACEHOLDER_EPISODE_THUMBNAIL` filter (`/missing/`, `missing*.png`, `missing_thumbnail`, `no_thumbnail`, `no_image.*`, `placeholder_thumbnail`) before looking up `still` candidates.
+   - Gated strictly to `profile.shape === "thumbnail"` (`0` episode calls on `/poster`, `/landscape`, `/logo`), resolves episode stills across TMDB (omitted-season Season 1 fallback and multi-season absolute episode mapping), TVDB (`/episodes/official` + `/episodes/absolute` when not a sequel), and Kitsu (`/anime/{id}/episodes` on `media.kitsu.io`), returning `404` by default or opt-in series backdrop / slate PNG via `?backdrop_fallback=1` or `?placeholder=1`.
 
 ## 3. Multi-Layer Cache, Freshness & Shared Quota Protection
 

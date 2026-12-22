@@ -1,3 +1,4 @@
+import { resolveSafeEpisodeStillUrl } from "../artwork/thumbnails.ts";
 import { fetchBoundedJson, type UpstreamFetch } from "../shared/http.ts";
 import type { ArtworkCandidate, NormalizedProviderTitleData, ProviderResult } from "./types.ts";
 
@@ -25,16 +26,45 @@ interface KitsuAnimeResponse {
   }>;
 }
 
+interface KitsuEpisodesResponse {
+  readonly data?: ReadonlyArray<{
+    readonly id?: string;
+    readonly attributes?: {
+      readonly number?: number;
+      readonly relativeNumber?: number;
+      readonly thumbnail?: Record<string, string | undefined>;
+    };
+  }>;
+}
+
 export async function fetchKitsuArtwork(
   fetchFn: UpstreamFetch,
   kitsuId: number,
-  signal?: AbortSignal,
+  signalOrOptions?: AbortSignal | { readonly signal?: AbortSignal; readonly episodeNumber?: number },
 ): Promise<ProviderResult<NormalizedProviderTitleData>> {
+  const signal =
+    signalOrOptions && "aborted" in signalOrOptions ? signalOrOptions : signalOrOptions?.signal;
+  const episodeNumber =
+    signalOrOptions && !("aborted" in signalOrOptions) ? signalOrOptions.episodeNumber : undefined;
+
   const url = new URL(`${KITSU_API_BASE}/anime/${kitsuId}?include=mappings`);
-  const res = await fetchBoundedJson<KitsuAnimeResponse>(fetchFn, url, {
-    timeoutMs: 2400,
-    signal,
-  });
+  let epPromise: ReturnType<typeof fetchBoundedJson<KitsuEpisodesResponse>> | Promise<undefined>;
+  if (episodeNumber !== undefined) {
+    const epUrl = new URL(`${KITSU_API_BASE}/anime/${kitsuId}/episodes`);
+    epUrl.searchParams.set("filter[number]", String(episodeNumber));
+    epUrl.searchParams.set("page[limit]", "5");
+    epPromise = fetchBoundedJson<KitsuEpisodesResponse>(fetchFn, epUrl, { timeoutMs: 2000, signal });
+  } else {
+    epPromise = Promise.resolve(undefined);
+  }
+
+  const [res, epRes] = await Promise.all([
+    fetchBoundedJson<KitsuAnimeResponse>(fetchFn, url, {
+      timeoutMs: 2400,
+      signal,
+    }),
+    epPromise,
+  ]);
   if (!res.ok) {
     return { status: res.status, retryAfterSec: res.retryAfterSec };
   }
@@ -87,6 +117,29 @@ export async function fetchKitsuArtwork(
       isSeasonSpecific: false,
       titleIdentityVerified: true,
     });
+  }
+
+  if (episodeNumber !== undefined && epRes?.ok && Array.isArray(epRes.data.data)) {
+    const matchedEp = epRes.data.data.find(
+      (ep) =>
+        ep.attributes?.number === episodeNumber ||
+        ep.attributes?.relativeNumber === episodeNumber,
+    );
+    const thumb = matchedEp?.attributes?.thumbnail;
+    const epThumbUrl = resolveSafeEpisodeStillUrl(
+      thumb?.original ?? thumb?.large ?? thumb?.medium ?? thumb?.small,
+    );
+    if (epThumbUrl) {
+      artworks.push({
+        source: "kitsu",
+        kind: "thumbnail",
+        url: epThumbUrl,
+        language: null,
+        isTextless: true,
+        isSeasonSpecific: true,
+        titleIdentityVerified: true,
+      });
+    }
   }
 
   const subtype = attrs.subtype?.toLowerCase();

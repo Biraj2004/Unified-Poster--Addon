@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — Anime Episode Thumbnail Parity & Multi-Provider Still Resolution
+
+- **Multi-Provider Episode Stills (`/thumbnail` Only):** Added gated `/thumbnail` episode still resolution across TMDB omitted-season / multi-season episode mapping, TVDB `/v4/series/{id}/episodes/official` and `/episodes/absolute` fallback, and Kitsu `/anime/{id}/episodes` (`media.kitsu.io` allowlisted), while keeping `/poster`, `/landscape`, and `/logo` at `0` episode API subrequests.
+- **Identity & Sequel Safety Guards:** Guarded Season 2+ sequels, OVAs, ONAs, specials, and entries with prequels from inheriting Season 1 or absolute episode stills; skipped the redundant 3-step TMDB fallback bridge on `/thumbnail` when TVDB/Kitsu already supplies a verified episode still.
+- **Opt-In Fallback & Placeholder Hardening:** Extracted shared neutral slate renderer (`src/render/png-fixture.ts`), preserved `404 thumbnail_still_unavailable` as the `/thumbnail` default for upstream failover, added opt-in `?backdrop_fallback=1` / `?fb_backdrop=1` and `?placeholder=1` support on `/thumbnail`, and broadened `PLACEHOLDER_EPISODE_THUMBNAIL` detection (`/missing/`, `missing*.png`, `no_image.*`).
+
 ## 0.1.0 (2026-12-16) — Initial Production Release Candidate
 
 - **Artwork & Promo Accuracy:** Filtered low-confidence TMDB `"No Language"` promo/announcement banners (`< 3` votes or `< 3.5` avg), fixed `uoa=1` titled-language precedence, smoothed crest/emblem (`1.0:1+`) logo scoring, added direct `tvdb:<id>` -> TMDB lookup, accepted exact-ID animation matches on generic `movie`/`series` requests, added `originalTitle` fallback in anime bridge, and guaranteed non-blank titled poster fallbacks when overlay rendering is unavailable.

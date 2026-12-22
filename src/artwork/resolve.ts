@@ -6,7 +6,13 @@ import { fetchAniListArtwork } from "../providers/anilist.ts";
 import { discoverTmdbAnimeMatch } from "../providers/anime-bridge.ts";
 import { fetchFanartArtwork } from "../providers/fanart.ts";
 import { fetchKitsuArtwork } from "../providers/kitsu.ts";
-import { fetchTmdbArtwork, findTmdbByImdb, findTmdbByTvdb } from "../providers/tmdb.ts";
+import {
+  fetchTmdbArtwork,
+  fetchTmdbEpisodeStills,
+  findTmdbByImdb,
+  findTmdbByTvdb,
+  resolveTmdbEpisodeCoordinates,
+} from "../providers/tmdb.ts";
 import { fetchTvdbArtwork, findTvdbByImdb } from "../providers/tvdb.ts";
 import { resolveLogoSelection } from "../logos/resolve.ts";
 import type { ArtworkCandidate, NormalizedProviderTitleData, ProviderStatus } from "../providers/types.ts";
@@ -152,16 +158,23 @@ export async function resolveArtworkForIdentity(
         }
       : identity;
 
+  const earlyAnimeScope = identity.isAnime ? analyzeAnimeScope(identity) : undefined;
+  const wantsEpisodeStill =
+    profile.shape === "thumbnail" && identity.episode?.episodeNumber !== undefined;
+  const episodeNumberForQuery = wantsEpisodeStill ? identity.episode?.episodeNumber : undefined;
+
   const tasks: Array<Promise<void>> = [];
 
   let tmdbFetched = false;
+  let tmdbSeasons: NormalizedProviderTitleData["tmdbSeasons"];
   // Bounded fan-out: query at most the relevant providers for this identity/profile.
   if (tmdbId && creds.tmdbApiKey) {
     tmdbFetched = true;
     tasks.push(
       fetchTmdbArtwork(fetchFn, creds.tmdbApiKey, tmdbId, identity.contentType, {
         seasonNumber: identity.externalIds.tmdbSeason ?? identity.seasonNumber,
-        episodeNumber: identity.episode?.episodeNumber,
+        episodeNumber: episodeNumberForQuery,
+        allowSeason1EpisodeFallback: wantsEpisodeStill && !identity.isAnime,
         expectedReleaseYear: identity.releaseYear,
         expectedReleaseDate: identity.releaseDate,
         signal: options.signal,
@@ -170,6 +183,7 @@ export async function resolveArtworkForIdentity(
         if (res.status === "ok" && res.data) {
           originalLanguage ??= res.data.originalLanguage;
           releaseYear ??= res.data.releaseYear;
+          tmdbSeasons ??= res.data.tmdbSeasons;
           allCandidates.push(...collectVerifiedArtworks(validationIdentity, res.data));
         }
       }),
@@ -182,6 +196,10 @@ export async function resolveArtworkForIdentity(
     tasks.push(
       fetchTvdbArtwork(fetchFn, creds.tvdbApiKey, tvdbId, identity.contentType, {
         seasonNumber: identity.externalIds.tvdbSeason ?? identity.seasonNumber,
+        episodeNumber: episodeNumberForQuery,
+        skipAbsoluteFallback: Boolean(
+          earlyAnimeScope?.isLaterSeasonOrCour || earlyAnimeScope?.isSpecialOrOva,
+        ),
         signal: options.signal,
       }).then((res) => {
         providerStatuses.tvdb = res.status;
@@ -197,7 +215,10 @@ export async function resolveArtworkForIdentity(
   let kitsuData: NormalizedProviderTitleData | undefined;
   if (identity.isAnime && identity.externalIds.kitsuId) {
     tasks.push(
-      fetchKitsuArtwork(fetchFn, identity.externalIds.kitsuId, options.signal).then((res) => {
+      fetchKitsuArtwork(fetchFn, identity.externalIds.kitsuId, {
+        signal: options.signal,
+        episodeNumber: episodeNumberForQuery,
+      }).then((res) => {
         providerStatuses.kitsu = res.status;
         if (res.status === "ok" && res.data) {
           kitsuData = res.data;
@@ -278,6 +299,12 @@ export async function resolveArtworkForIdentity(
     stage2Tasks.push(
       fetchTvdbArtwork(fetchFn, creds.tvdbApiKey, discoveredTvdbId, identity.contentType, {
         seasonNumber: discoveredTvdbSeason,
+        episodeNumber: episodeNumberForQuery,
+        skipAbsoluteFallback: Boolean(
+          earlyAnimeScope?.isLaterSeasonOrCour ||
+            earlyAnimeScope?.isSpecialOrOva ||
+            (discoveredTvdbSeason !== undefined && discoveredTvdbSeason > 1),
+        ),
         signal: options.signal,
       }).then((res) => {
         providerStatuses.tvdb = res.status;
@@ -322,11 +349,15 @@ export async function resolveArtworkForIdentity(
     Boolean(animeScope?.requiresSeasonArtwork) || dynamicIsLaterSeason || dynamicIsSpecial;
 
   // Bounded strict TMDB bridge for anime movies and standalone/Season 1 anime (logos, 16:9 backdrops, HD art).
+  // For /thumbnail requests, skip the 3-step TMDB search bridge if TVDB or Kitsu already found a valid still.
+  const skipTmdbBridgeForStill =
+    wantsEpisodeStill && allCandidates.some((c) => c.kind === "thumbnail");
   if (
     identity.isAnime &&
     !tmdbFetched &&
     !tmdbId &&
     creds.tmdbApiKey &&
+    !skipTmdbBridgeForStill &&
     !dynamicIsLaterSeason &&
     !animeScope?.isLaterSeasonOrCour &&
     !dynamicIsSpecial
@@ -350,7 +381,8 @@ export async function resolveArtworkForIdentity(
         identity.contentType,
         {
           seasonNumber: identity.seasonNumber,
-          episodeNumber: identity.episode?.episodeNumber,
+          episodeNumber: episodeNumberForQuery,
+          allowSeason1EpisodeFallback: wantsEpisodeStill,
           expectedReleaseYear: bridgeYear,
           signal: options.signal,
         },
@@ -371,6 +403,40 @@ export async function resolveArtworkForIdentity(
     }
   }
 
+  // If an anime with an explicit TMDB ID was queried without a season number (e.g. `kitsu:<id>:<ep>&tmdb_id=...`)
+  // and Stage 2 confirmed it is NOT a later season or special, fetch Season 1 / mapped multi-season episode stills if still missing.
+  if (
+    wantsEpisodeStill &&
+    identity.isAnime &&
+    tmdbFetched &&
+    tmdbId &&
+    creds.tmdbApiKey &&
+    identity.externalIds.tmdbSeason === undefined &&
+    identity.seasonNumber === undefined &&
+    !dynamicIsLaterSeason &&
+    !animeScope?.isLaterSeasonOrCour &&
+    !dynamicIsSpecial &&
+    allCandidates.every((c) => c.kind !== "thumbnail")
+  ) {
+    const epCoords = resolveTmdbEpisodeCoordinates(
+      tmdbSeasons,
+      undefined,
+      episodeNumberForQuery!,
+      true,
+    );
+    if (epCoords) {
+      const fallbackStills = await fetchTmdbEpisodeStills(
+        fetchFn,
+        creds.tmdbApiKey,
+        tmdbId,
+        epCoords.seasonNumber,
+        epCoords.episodeNumber,
+        options.signal,
+      );
+      allCandidates.push(...fallbackStills);
+    }
+  }
+
   // Guard: for later anime seasons/cours, drop generic series posters from parent-only sources
   // if season-specific artwork is required and available.
   const targetMatchesShape = (c: ArtworkCandidate) =>
@@ -378,7 +444,9 @@ export async function resolveArtworkForIdentity(
       ? c.kind === "poster"
       : profile.shape === "landscape"
         ? c.kind === "landscape" || c.kind === "backdrop"
-        : c.kind === "backdrop";
+        : profile.shape === "thumbnail"
+          ? c.kind === "thumbnail"
+          : c.kind === "backdrop";
   const filteredCandidates =
     dynamicRequiresSeasonArtwork &&
     allCandidates.some((c) => targetMatchesShape(c) && c.isSeasonSpecific)

@@ -180,12 +180,80 @@ export async function findTvdbByImdb(
   return { status: "ok", data: { tvdbId, mediaType: expectedType } };
 }
 
+interface TvdbEpisodeRecord {
+  readonly id?: number;
+  readonly image?: string | null;
+  readonly seasonNumber?: number;
+  readonly number?: number;
+  readonly absoluteNumber?: number;
+}
+
+async function fetchTvdbEpisodeStill(
+  fetchFn: UpstreamFetch,
+  token: string,
+  tvdbId: number,
+  episodeNumber: number,
+  seasonNumber: number | undefined,
+  skipAbsoluteFallback: boolean,
+  signal?: AbortSignal,
+): Promise<{ readonly url: string; readonly seasonNumber?: number } | undefined> {
+  const queryOrder = async (
+    order: "official" | "absolute",
+    seasonFilter?: number,
+  ): Promise<{ readonly url: string; readonly seasonNumber?: number } | undefined> => {
+    const epUrl = new URL(`${TVDB_API_BASE}/series/${tvdbId}/episodes/${order}`);
+    epUrl.searchParams.set("page", "0");
+    if (seasonFilter !== undefined) {
+      epUrl.searchParams.set("season", String(seasonFilter));
+    }
+    epUrl.searchParams.set("episodeNumber", String(episodeNumber));
+
+    const epRes = await fetchBoundedJson<{
+      data?: { readonly episodes?: readonly TvdbEpisodeRecord[] };
+    }>(fetchFn, epUrl, {
+      headers: { authorization: `Bearer ${token}` },
+      timeoutMs: 2000,
+      signal,
+    });
+    if (!epRes.ok || !Array.isArray(epRes.data.data?.episodes)) return undefined;
+
+    for (const ep of epRes.data.data.episodes) {
+      const matchesNum =
+        order === "absolute"
+          ? ep.number === episodeNumber || ep.absoluteNumber === episodeNumber
+          : ep.number === episodeNumber &&
+            (seasonFilter === undefined || ep.seasonNumber === seasonFilter);
+      if (!matchesNum) continue;
+      const imgUrl = normalizeTvdbImageUrl(ep.image ?? undefined);
+      if (imgUrl) {
+        return { url: imgUrl, seasonNumber: ep.seasonNumber ?? seasonFilter };
+      }
+    }
+    return undefined;
+  };
+
+  if (seasonNumber !== undefined) {
+    const officialHit = await queryOrder("official", seasonNumber);
+    if (officialHit) return officialHit;
+  }
+
+  if (!skipAbsoluteFallback && (seasonNumber === undefined || seasonNumber === 1)) {
+    return queryOrder("absolute");
+  }
+  return undefined;
+}
+
 export async function fetchTvdbArtwork(
   fetchFn: UpstreamFetch,
   apiKey: string | undefined,
   tvdbId: number,
   mediaType: "movie" | "series",
-  options: { seasonNumber?: number; signal?: AbortSignal } = {},
+  options: {
+    seasonNumber?: number;
+    episodeNumber?: number;
+    skipAbsoluteFallback?: boolean;
+    signal?: AbortSignal;
+  } = {},
 ): Promise<ProviderResult<NormalizedProviderTitleData>> {
   if (!apiKey) return { status: "skipped" };
   const auth = await getTvdbToken(fetchFn, apiKey, options.signal);
@@ -196,7 +264,7 @@ export async function fetchTvdbArtwork(
       ? `${TVDB_API_BASE}/movies/${tvdbId}/extended`
       : `${TVDB_API_BASE}/series/${tvdbId}/extended`;
 
-  const res = await fetchBoundedJson<{
+  const resPromise = fetchBoundedJson<{
     data?: {
       name?: string;
       originalLanguage?: string;
@@ -210,6 +278,21 @@ export async function fetchTvdbArtwork(
     maxBytes: 4_194_304,
     signal: options.signal,
   });
+
+  const epStillPromise =
+    mediaType === "series" && options.episodeNumber !== undefined
+      ? fetchTvdbEpisodeStill(
+          fetchFn,
+          auth.token,
+          tvdbId,
+          options.episodeNumber,
+          options.seasonNumber,
+          Boolean(options.skipAbsoluteFallback),
+          options.signal,
+        )
+      : Promise.resolve(undefined);
+
+  const [res, epStill] = await Promise.all([resPromise, epStillPromise]);
 
   if (!res.ok) {
     if (res.status === "auth_error") tokenCacheByKeyDigest.delete(auth.keyDigest);
@@ -259,6 +342,19 @@ export async function fetchTvdbArtwork(
       width: item.width,
       height: item.height,
       providerScore: item.score,
+      titleIdentityVerified: true,
+    });
+  }
+
+  if (epStill) {
+    artworks.push({
+      source: "tvdb",
+      kind: "thumbnail",
+      url: epStill.url,
+      language: null,
+      isTextless: true,
+      isSeasonSpecific: true,
+      seasonNumber: epStill.seasonNumber ?? options.seasonNumber,
       titleIdentityVerified: true,
     });
   }
