@@ -556,15 +556,18 @@
           </div>
         </div>
 
-        <div class="notice" role="note" style="margin-top: 1rem;">
-          <svg class="icon-16 notice-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="10"></circle>
-            <path d="M12 16v-4"></path>
-            <path d="M12 8h.01"></path>
-          </svg>
-          <span>
-            <strong>Public Data &amp; Non-Ownership Disclaimer:</strong> UnifiedPoster is an open-source formatting and edge-caching engine only. All titles, IDs, ratings, posters, backdrops, logos, and episode stills come strictly from publicly available upstream databases (<strong class="font-semibold">TMDB, TVDB, Fanart.tv, Kitsu, AniList, MDBList</strong>)—none of that third-party data or artwork is owned, created, hosted, or claimed by the developer (<strong class="font-semibold">Biraj Sarkar / @Biraj2004</strong>), nor is any endorsement implied.
-          </span>
+        <div class="notice notice-stacked" role="note" style="margin-top: 1rem;">
+          <div class="notice-header">
+            <svg class="icon-16 notice-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"></circle>
+              <path d="M12 16v-4"></path>
+              <path d="M12 8h.01"></path>
+            </svg>
+            <strong>Public Data &amp; Non-Ownership Disclaimer</strong>
+          </div>
+          <p class="notice-body">
+            UnifiedPoster is open-source formatting and edge-caching software only. All titles, IDs, ratings, posters, backdrops, logos, and episode stills are retrieved from publicly available upstream databases (<strong>TMDB, TVDB, Fanart.tv, Kitsu, AniList, MDBList</strong>) and are not owned, created, hosted, or claimed by the developer (<strong>Biraj Sarkar / @Biraj2004</strong>).
+          </p>
         </div>
       </section>
 
@@ -578,8 +581,7 @@
               </div>
               <p class="footer-desc">
                 Identity-first artwork, transparent title logos &amp; episodic thumbnails running natively inside
-                Cloudflare Workers Free, Images &amp; R2. Third-party artwork, IDs &amp; ratings come strictly from
-                public upstream databases and are not owned or claimed by the developer.
+                Cloudflare Workers Free, Images &amp; R2.
               </p>
               <p class="footer-meta">
                 Built &amp; maintained by
@@ -661,6 +663,9 @@
                 </li>
               </ul>
             </div>
+          </div>
+          <div class="footer-bottom">
+            <span>Public upstream artwork, IDs &amp; ratings belong to their respective public databases—not owned or claimed by the developer.</span>
           </div>
         </div>
       </footer>
