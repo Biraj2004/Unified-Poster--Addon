@@ -2,6 +2,8 @@
 
 UnifiedPoster is licensed under **AGPL-3.0-or-later** (`LICENSE`).
 
+> **Public Data & Non-Ownership Disclaimer:** All media titles, IDs, ratings, posters, backdrops, logos, and episode stills processed by UnifiedPoster originate exclusively from publicly available third-party databases (**TMDB, TVDB, Fanart.tv, Kitsu, AniList, MDBList**) and are not owned, created, or claimed by the developer (`Biraj Sarkar` / `@Biraj2004`).
+
 ## Referenced Upstream Projects and Datasets
 
 | Project / Dataset | Pinned Revision | License | How Used in UnifiedPoster |
