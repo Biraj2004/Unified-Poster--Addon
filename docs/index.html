@@ -504,7 +504,7 @@
               seasons, portraits, landscape backdrops, and <code>shape=logo</code> automatically via placeholders—including
               regional catalogs such as <strong>Dupur Matinee</strong> bundled through MidnightIgnite AIOMetadata into
               <a href="https://uni-metadata-sync.newkid.workers.dev/" target="_blank" rel="noopener noreferrer">UnifiedMeta</a>.
-              Keeping active Home-visible catalogs under 30 combined is recommended so cold loads stay inside UnifiedMeta&rsquo;s <code>360/60s</code> uncached poster limit and <code>5.5s</code> timeout.
+              Keeping Home-visible rows at 30 or fewer combined is recommended so startup loads stay inside UnifiedMeta&rsquo;s <code>360/60s</code> uncached poster limit and <code>5.5s</code> timeout (extra Discover, Search, and filter-only catalogs don&rsquo;t load on Home startup).
             </p>
           </details>
           <details class="faq-card">
