@@ -15,9 +15,9 @@
 
 ## Ready-to-Copy Client URL Templates
 
-- **UnifiedMeta Global URL (One URL for Everything — Movies, TV, Anime, Portrait, Landscape, Logo):**  
+- **UnifiedMeta Global URL ([hosted gateway](https://uni-metadata-sync.newkid.workers.dev/)):**  
   `https://<worker-host>/poster?id={id}&tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&type={type}&shape={shape}`
-- **AIOMetadata / Nuvio Global URL (Returns `404` on True Miss so Backup Failover Runs; add `&placeholder=1` for Slate PNG):**  
+- **AIOMetadata ([MidnightIgnite](https://aiometadatafortheweebs.midnightignite.me/configure/)) / [Dupur Matinee](https://dupur-matinee.newkid.workers.dev/) / Nuvio Global URL (Returns `404` on True Miss so Backup Failover Runs; add `&placeholder=1` for Slate PNG):**  
   `https://<worker-host>/poster?tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&stremio_id={id}&type={type}&shape={shape}`
 - **Optional Standalone Logo URL (only if a client requires a separate logo-only endpoint):**  
   `https://<worker-host>/logo?id={id}&tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&type={type}`

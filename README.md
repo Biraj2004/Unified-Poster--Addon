@@ -4,10 +4,12 @@
   <h1>UnifiedPoster</h1>
 
   <p><strong>Identity-First, Cloudflare-Native Artwork, Transparent Logo &amp; Episode Thumbnail Engine</strong><br/>
-  Built for Stremio, Nuvio (Android, Android TV, Web), UnifiedMeta, AIOMetadata, and AniSync</p>
+  Built for Stremio, Nuvio (Android, Android TV, Web), <a href="https://uni-metadata-sync.newkid.workers.dev/">UnifiedMeta</a>, <a href="https://dupur-matinee.newkid.workers.dev/">Dupur Matinee</a>, <a href="https://aiometadatafortheweebs.midnightignite.me/configure/">AIOMetadata</a>, and AniSync</p>
 
   <p>
     <a href="https://biraj2004.github.io/Unified-Poster--Addon/">Open Static Configurator</a> ·
+    <a href="https://uni-metadata-sync.newkid.workers.dev/">Hosted UnifiedMeta</a> ·
+    <a href="https://dupur-matinee.newkid.workers.dev/">Hosted Dupur Matinee</a> ·
     <a href="guides/ARCHITECTURE.md">Architecture</a> ·
     <a href="guides/CONFIGURATION.md">Configuration &amp; Templates</a> ·
     <a href="guides/DEPLOYMENT.md">Cloudflare Free Deploy &amp; Lockdown</a> ·
@@ -54,32 +56,35 @@
 
 ---
 
-## 5-Service Ecosystem Integration
+## 6-Service Ecosystem Integration
+
+> **Hosting Status Note:** **UnifiedMeta** (`uni-metadata-sync.newkid.workers.dev`) and **Dupur Matinee** (`dupur-matinee.newkid.workers.dev`) are already hosted live and currently use **Posters+** directly. **UnifiedPoster** (`this repository`) is complete and tested as an on-demand **Bring-Your-Own-Worker** fallback engine (`$0` Cloudflare Workers Free)—ready to deploy whenever you want self-hosted artwork replacement.
 
 <p align="center">
-  <img src="assets/diagrams/ecosystem-flow.svg" alt="5-Service Personal Streaming Ecosystem Map" width="900" />
+  <img src="assets/diagrams/ecosystem-flow.svg" alt="6-Service Personal Streaming Ecosystem Map" width="900" />
 </p>
 
 | Service | Host Runtime | Cloudflare Free Usage | Ecosystem Role |
 |---|---|---|---|
-| [`UNI-Metadata-Sync`](https://github.com/Biraj2004/UNI-Metadata-Sync) | Cloudflare Workers Free | Primary metadata Worker (`~90k` req/day shared headroom) | Catalogs, metadata, native IDs, episode lists & AniSync grace failover |
-| **UnifiedPoster** (`this repository`) | Cloudflare Workers Free + GitHub Pages (`docs/`) | Capped `10,000` req/day (`10%`), `3,000` Images/mo (`60%`), optional R2 | Artwork compositor, transparent title `/logo`, & `/thumbnail` engine |
-| [`NuvioWebEnhanced`](https://github.com/Biraj2004/nuvio-web-enhanced) | Vercel / Static Web | `0%` Cloudflare usage | Browser media client with SWR manifests, UTC release guard & aligned TMDB stills |
+| [`UNI-Metadata-Sync` (`UnifiedMeta`)](https://uni-metadata-sync.newkid.workers.dev/) | **Hosted Live** (Cloudflare Workers Free) | Primary metadata Worker (`~90k` req/day shared headroom) | Catalogs, metadata, native IDs, episode lists & AniSync grace failover ([repo](https://github.com/Biraj2004/UNI-Metadata-Sync)) |
+| [`Dupur Matinee`](https://dupur-matinee.newkid.workers.dev/) | **Hosted Live** (Cloudflare Workers Free) | Independent Worker (`$0` Free tier) | Single-catalog Bengali cinema archive (`Dupur Bengali Movies`, imported via MidnightIgnite AIOMetadata into UnifiedMeta) ([repo](https://github.com/Biraj2004/Dupur-Matinee)) |
+| **UnifiedPoster** (`this repository`) | Self-Hosted on Demand (Workers Free + GitHub Pages `docs/`) | Capped `10,000` req/day (`10%`), `3,000` Images/mo (`60%`), optional R2 | Artwork compositor, transparent title `/logo`, & `/thumbnail` engine |
+| [`NuvioWebEnhanced`](https://nuvio-web-enhanced-rho.vercel.app/) | **Hosted Live** (Vercel / Static Web) | `0%` Cloudflare usage | Browser media client with SWR manifests, UTC release guard & aligned TMDB stills ([repo](https://github.com/Biraj2004/nuvio-web-enhanced)) |
 | [`torbox-library-sync-addon`](https://github.com/Biraj2004/torbox-library-sync-addon) | Vercel Serverless / Docker | `0%` Cloudflare usage | Personal TorBox cloud debrid stream resolver |
 | [`nuvio-google-search`](https://github.com/Biraj2004/nuvio-google-search) | Chrome / Firefox MV3 Extension | `0%` Cloudflare usage | Search overlay launching verified IMDb/TMDB/Kitsu matches into Nuvio Web |
 
 ---
 
-## Pairing UnifiedPoster with UnifiedMeta (`UNI-Metadata-Sync`)
+## Pairing UnifiedPoster with UnifiedMeta & Dupur Matinee
 
-Install **only [`UnifiedMeta`](https://uni-metadata-sync.newkid.workers.dev/)** across all your Stremio / Nuvio devices and connect UnifiedPoster as its Custom Poster URL:
+Install **only [`UnifiedMeta`](https://uni-metadata-sync.newkid.workers.dev/)** across all your Stremio / Nuvio devices (with [**Dupur Matinee**](https://dupur-matinee.newkid.workers.dev/) bundled through [**MidnightIgnite AIOMetadata**](https://aiometadatafortheweebs.midnightignite.me/configure/)) and connect UnifiedPoster as UnifiedMeta's **Custom Poster URL** whenever you choose to host your own Worker:
 
 1. Deploy your own private Worker (see Quick Start below) so your TMDB/TVDB/Fanart/MDBList/MAL keys stay encrypted inside Cloudflare Secrets.
 2. Open your Worker's configurator (`https://unifiedposter.<your-subdomain>.workers.dev/`), enter your **Admin Token** (leave provider key inputs empty to reuse Worker Secrets cleanly), customize logo/source presets, and copy the **Global One-URL (UnifiedMeta)**:
    ```text
    https://<your-worker>.workers.dev/up1.<token>/poster?id={id}&tmdb_id={tmdb_id?}&imdb_id={imdb_id?}&type={type}&shape={shape}
    ```
-3. Paste that single URL into `UNI-Metadata-Sync`'s Custom Poster URL field (leaving `&fb=` omitted).
+3. Paste that single URL into [UnifiedMeta](https://uni-metadata-sync.newkid.workers.dev/)'s **Custom Poster URL** field (leaving `&fb=` omitted). Any movie imported from **Dupur Matinee** via **AIOMetadata** carries verified `tt*` / `tmdb:*` IDs and automatically resolves cleanly or falls back to Dupur's native poster on HTTP `404`.
 4. **Why it stays resilient:** `UNI-Metadata-Sync` wraps poster fetches with a `4.5 s` budget (`4.2 s` inside UnifiedPoster), strips credential query strings automatically, caches posters cleanly at the edge (`1d`/`7d` SWR), and falls back immediately to native provider posters if UnifiedPoster returns `404`/`503`. Across all layers, [`UNI-Metadata-Sync`](https://github.com/Biraj2004/UNI-Metadata-Sync), [`NuvioWebEnhanced`](https://github.com/Biraj2004/nuvio-web-enhanced), and UnifiedPoster (`/thumbnail`) share the same placeholder filter—stripping fake `missing_thumbnail.png` URLs so clients receive clean stills while enforcing UTC-safe `+1 TBA` episode rosters.
 
 ---

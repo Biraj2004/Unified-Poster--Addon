@@ -54,8 +54,8 @@ npm run deploy
 
 ### 10-Device Scaling & Single-Addon UnifiedMeta Setup
 
-- Install **ONLY `UNI-Metadata-Sync`** across your 10 Stremio / Nuvio devices (Phone, TV, Tablet, Web).
-- Paste your sealed UnifiedPoster Global One-URL into `UNI-Metadata-Sync`'s **Custom Poster URL** (`POSTER_URL_TEMPLATE` or `/setup` -> Poster URL, omitting `&fb=` for `0 ms` miss fallback).
+- Install **ONLY [`UnifiedMeta`](https://uni-metadata-sync.newkid.workers.dev/)** across your 10 Stremio / Nuvio devices (Phone, TV, Tablet, Web), with [**Dupur Matinee**](https://dupur-matinee.newkid.workers.dev/) optionally imported through [**MidnightIgnite AIOMetadata**](https://aiometadatafortheweebs.midnightignite.me/configure/).
+- When self-hosting UnifiedPoster, paste your sealed UnifiedPoster Global One-URL into `UNI-Metadata-Sync`'s **Custom Poster URL** (`POSTER_URL_TEMPLATE` or setup UI -> Custom Poster URL, omitting `&fb=` for `0 ms` miss fallback).
 - Device #1 triggers at most `1` cold Worker call; `UNI-Metadata-Sync`'s edge cache (`caches.default`) + UnifiedPoster's L1 Edge (`ArtworkCacheTier`) + `ETag` `304` (and optional L2 R2) serve Devices #2–#10 with `0` extra Images transforms.
 - Typical 10-device usage fits comfortably inside `10,000` req/day (`~1,000` edge-miss req/device/day headroom) and `3,000` monthly transforms.
 
