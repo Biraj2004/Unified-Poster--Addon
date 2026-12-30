@@ -1,5 +1,6 @@
 import type { ProviderCredentials } from "./artwork/resolve.ts";
 import { normalizeEnvConfig } from "./config/normalize.ts";
+import { acceptsHtmlErrorPage, htmlErrorPageResponse } from "./shared/errorPage.ts";
 import { DEFAULT_ANIME_CROSSWALK } from "./identity/mappings.ts";
 import { buildIntegrationTemplates } from "./integrations/templates.ts";
 import { isolateResourceTracker } from "./resources/accounting.ts";
@@ -254,7 +255,38 @@ export async function routeRequest(
 
   const assets = env.ASSETS as Fetcher | undefined;
   if (assets && typeof assets.fetch === "function") {
-    return assets.fetch(request);
+    const assetRes = await assets.fetch(request);
+    if (assetRes.status === 404 && acceptsHtmlErrorPage(request, url)) {
+      return htmlErrorPageResponse({
+        statusCode: 404,
+        title: "Page Not Found",
+        message: "The requested route does not exist on this artwork worker.",
+        path: url.pathname,
+      });
+    }
+    return assetRes;
+  }
+
+  if (/^\/(?:manifest\.json|catalog\/|meta\/|stream\/|subtitles\/)/i.test(url.pathname)) {
+    if (acceptsHtmlErrorPage(request, url)) {
+      return htmlErrorPageResponse({
+        statusCode: 501,
+        title: "Resource Not Implemented",
+        message:
+          "UnifiedPoster is an artwork, logo, and episode thumbnail engine only. Catalogs and playback are handled by UnifiedMeta and stream addons.",
+        path: url.pathname,
+      });
+    }
+    return jsonError(501, "not_implemented");
+  }
+
+  if (acceptsHtmlErrorPage(request, url)) {
+    return htmlErrorPageResponse({
+      statusCode: 404,
+      title: "Page Not Found",
+      message: "The requested route does not exist on this artwork worker.",
+      path: url.pathname,
+    });
   }
 
   return jsonError(404, "not_found");

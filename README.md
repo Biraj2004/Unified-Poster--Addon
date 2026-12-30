@@ -70,7 +70,7 @@
 | [`Dupur Matinee`](https://dupur-matinee.newkid.workers.dev/) | **Hosted Live** (Cloudflare Workers Free) | Independent Worker (`$0` Free tier) | Single-catalog Bengali cinema archive (`Dupur Bengali Movies`, imported via MidnightIgnite AIOMetadata into UnifiedMeta) ([repo](https://github.com/Biraj2004/Dupur-Matinee)) |
 | **UnifiedPoster** (`this repository`) | Self-Hosted on Demand (Workers Free + GitHub Pages `docs/`) | Capped `10,000` req/day (`10%`), `3,000` Images/mo (`60%`), optional R2 | Artwork compositor, transparent title `/logo`, & `/thumbnail` engine |
 | [`NuvioWebEnhanced`](https://nuvio-web-enhanced-rho.vercel.app/) | **Hosted Live** (Vercel / Static Web) | `0%` Cloudflare usage | Browser media client with SWR manifests, UTC release guard & aligned TMDB stills ([repo](https://github.com/Biraj2004/nuvio-web-enhanced)) |
-| [`torbox-library-sync-addon`](https://github.com/Biraj2004/torbox-library-sync-addon) | Vercel Serverless / Docker | `0%` Cloudflare usage | Personal TorBox cloud debrid stream resolver |
+| [`torbox-library-sync-addon`](https://github.com/Biraj2004/torbox-library-sync-addon) | **Hosted Live** ([Vercel](https://torbox-library-sync-addon.vercel.app/) / Docker) | `0%` Cloudflare usage | Personal TorBox cloud debrid stream resolver |
 | [`nuvio-google-search`](https://github.com/Biraj2004/nuvio-google-search) | Chrome / Firefox MV3 Extension | `0%` Cloudflare usage | Search overlay launching verified IMDb/TMDB/Kitsu matches into Nuvio Web |
 
 ---
